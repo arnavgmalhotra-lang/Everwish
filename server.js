@@ -137,7 +137,13 @@ const ORNAMENTS = ['bauble-red', 'bauble-blue', 'bell', 'candy-cane', 'snowflake
 /* --------------------------------- api ---------------------------------- */
 
 app.use(express.json({ limit: '64kb' }));
-app.use(express.static(PUBLIC, { index: false, extensions: ['html'] }));
+// `extensions: ['html']` would let /admin resolve to admin.html *before* the
+// token gate below ever runs, making the gate dead code. Block the gated page
+// from static resolution and let the route handler own it.
+app.use((req, res, next) => {
+  if (/^\/(admin|admin\.html)$/i.test(req.path)) return next();
+  express.static(PUBLIC, { index: false, extensions: ['html'] })(req, res, next);
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true, storage: USE_KV ? 'upstash' : 'file', open: isOpenNow() }));
 
@@ -330,8 +336,17 @@ app.get('/api/gifts/:code', (req, res) => {
 });
 
 /* --------------------------- wishlist & gift pages -------------------------- */
-app.get('/admin', (req, res) => {
-  if (!ADMIN_TOKEN) return res.status(404).send('<h1>Admin is switched off</h1><p>Set the ADMIN_TOKEN environment variable to enable it.</p>');
+app.get(['/admin', '/admin.html'], (req, res) => {
+  if (!ADMIN_TOKEN) {
+    return res.status(503).send(
+      '<!doctype html><meta name="robots" content="noindex"><title>Admin is switched off</title>' +
+      '<body style="font:16px/1.6 system-ui;background:#0b1220;color:#e8eefc;padding:48px;max-width:640px;margin:auto">' +
+      '<h1 style="font-size:22px">Admin is switched off</h1>' +
+      '<p>No <code>ADMIN_TOKEN</code> environment variable is set, so there is nothing to unlock yet.</p>' +
+      '<p>Add it in your host\'s dashboard (Render → your service → <b>Environment</b>), save, wait for the redeploy, then reload this page.</p>' +
+      '<p><a href="/" style="color:#7dd3a0">← Back to the tree</a></p></body>'
+    );
+  }
   res.sendFile(path.join(PUBLIC, 'admin.html'));
 });
 
@@ -383,7 +398,7 @@ function adminOK(req) {
 }
 function requireAdmin(req, res, next) {
   if (adminOK(req)) return next();
-  if (!ADMIN_TOKEN) return res.status(404).json({ error: 'Not found' });
+  if (!ADMIN_TOKEN) return res.status(503).json({ error: 'Admin is switched off — set the ADMIN_TOKEN environment variable.' });
   res.status(401).json({ error: 'Admin token required.' });
 }
 

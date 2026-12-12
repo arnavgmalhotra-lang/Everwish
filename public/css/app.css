@@ -443,6 +443,9 @@ a { color: var(--accent); }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; margin: 14px 0 12px; font-size: .88rem; font-weight: 700; }
 .footer-links a { color: var(--ink-soft); text-decoration: none; }
 .footer-links a:hover { color: var(--accent); }
+/* the admin link is deliberately quiet — present, but not inviting to visitors */
+.footer-links a.footer-admin { opacity: .45; font-size: .92em; }
+.footer-links a.footer-admin:hover { opacity: 1; }
 
 /* -------------------------------- toasts/modals --------------------------- */
 .toast {

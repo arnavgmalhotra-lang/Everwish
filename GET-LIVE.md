@@ -112,25 +112,71 @@ important step.
    - **Public** (leave selected — easiest for Render)
    - Leave "Add a README" and the rest **unchecked**
 4. Click **Create repository**.
-5. On the next page find the link **"uploading an existing file"** and click it.
-6. Now the important bit:
-   - Open your `deco-my-tree` folder in another window.
-   - Select **everything inside it** — press **Ctrl + A** (Windows) or **Cmd + A** (Mac).
-   - **Drag those selected items** into the big dashed box on the GitHub page.
-   - Wait until all files finish uploading (the list scrolls — that's normal).
+5. On the next page click **Add file** (top right) → **Upload files**.
+6. 🔴 **Use DRAG AND DROP — do not click "choose your files".**
 
-   > 🔴 **Do not drag the folder itself.** If you do, GitHub creates
-   > `deco-my-tree/server.js` inside the repo instead of `server.js`, and the build fails with
-   > *"Cannot find module"*. You want `server.js` sitting at the very top of the repo.
+   This is a real, documented GitHub quirk: dragging a **folder** keeps its structure, but
+   clicking **"choose your files"** and selecting many files **flattens everything into one
+   flat list** — `public/index.html` becomes just `index.html`, and the app breaks with
+   `ENOENT: /public/index.html`.
 
-   > Files starting with a dot (`.gitignore`, `.env.example`, `.dockerignore`) may not be
-   > visible in your file manager. **Skip them** — they're optional and don't affect deploying.
+   1. Keep the GitHub upload page open.
+   2. Open your file manager (File Explorer / Finder) in another window.
+   3. **Drag the `public` folder** onto the dotted upload area. Wait for it to list
+      `public/index.html`, `public/css/app.css`, …
+   4. **Drag the `netlify` folder** in the same way.
+   5. **Drag the `data` folder** in the same way.
+   6. **Then drag the remaining loose files** (`server.js`, `package.json`,
+      `package-lock.json`, `render.yaml`, `netlify.toml`, `seed.js`, `Dockerfile` and the
+      `.md` files).
 
-7. Scroll to the bottom, leave the message as is, click **Commit changes**.
-8. Confirm your repo's front page now lists `server.js`, `package.json`, `public`, `render.yaml`,
-   `netlify`, `netlify.toml` at the **top level**. If `server.js` is missing from that list, the
-   upload went into a subfolder — use **Add file → Upload files** again, this time selecting the
-   files directly inside the folder, or rename with the ✏️ pencil if a subfolder got created.
+   > ⚠️ **Before you commit, check the file list.** Every path must contain its folder slash:
+   > `public/index.html`, `public/js/app.js`, `netlify/functions/api.js`,
+   > `data/demo-db.json`. If you see bare `index.html` or bare `api.js`, the uploader
+   > flattened them — cancel and drag the folders again.
+
+   > ℹ️ GitHub allows at most **100 files per drag**, and this project has 52 — fine either way.
+
+7. Scroll to the bottom, leave the message as it is, click **Commit changes**.
+8. **Verify the upload with these exact counts.** Your repo root must show **3 folders + 9
+   files**:
+
+   | Root shows | Must contain |
+   |---|---|
+   | 📁 `data` | 1 file: `demo-db.json` |
+   | 📁 `netlify` | `functions/` → `api.js` |
+   | 📁 `public` | 14 `.html` files, `robots.txt`, and folders `css/`, `js/`, `img/` |
+   | 📄 `Dockerfile`, `GET-LIVE.md`, `README.md`, `START-HERE.md`, `netlify.toml`, `package-lock.json`, `package.json`, `render.yaml`, `seed.js`, `server.js` | — |
+
+   Click into **`public` → `js`** — it must list **18 files** (`app.js`, `tree-page.js`,
+   `gl3d.js`, …). If it shows fewer, the folder got flattened inside and you must re-drag it.
+
+---
+
+### ⚠️ If your repo already looks flat (no `public/`, no `netlify/`, no `data/`)
+
+You hit the uploader flattening bug. Two ways out — pick either:
+
+**Option 1 — Rebuild the repo cleanly (recommended, 2 minutes)**
+
+1. Go to your repo → **Settings** (top tab) → scroll to the very bottom → **Delete this
+   repository** → type the name to confirm.
+2. Create a new repo with the same name and follow step 6 above, **dragging the folders**.
+
+**Option 2 — Upload just the missing folders into the existing repo**
+
+1. In your repo, click **Add file** → **Upload files**.
+2. Drag **only** the `public` folder → Commit.
+3. Repeat: drag the `netlify` folder → Commit.
+4. Repeat: drag the `data` folder → Commit.
+5. The loose root files (`server.js`, `package.json`, …) are already correct — leave them.
+
+Either way, finish by checking the repo root shows `public`, `netlify`, `data` as **folders**
+with a small `>` you can click into.
+
+> **How to tell it's still broken:** open `https://YOUR-URL/` and you get
+> `{"error":"Something went wrong on our side."}` while `/api/health` works fine. That
+> combination always means `public/` is missing on the server.
 
 ---
 
@@ -170,6 +216,58 @@ important step.
    For `SITE_URL` just leave the value blank; you'll set it once you know your URL.
 
 6. Click **Deploy Web Service**.
+
+---
+
+### 🟦 Environment variables — exactly what to fill
+
+Three are **required**. Everything else can stay empty. Copy the keys character for character:
+
+| # | Key | Value | Required? |
+|---|---|---|---|
+| 1 | `UPSTASH_REDIS_REST_URL` | your `https://….upstash.io` from Part B | ✅ **yes** |
+| 2 | `UPSTASH_REDIS_REST_TOKEN` | the long `AXxx…` string from Part B | ✅ **yes** |
+| 3 | `ADMIN_TOKEN` | `vmcrg-araoe-etqpo-wpukz` | ✅ **yes** |
+
+Optional — add only if you want them:
+
+| Key | Value | Effect if left empty |
+|---|---|---|
+| `SITE_URL` | `https://everwish.onrender.com` | Share links & sitemap say `localhost` — set this in **Part F** once you know your URL |
+| `NODE_VERSION` | `20` | Render picks a default (works either way) |
+| `AUTO_OPEN_WISHES` | `30` | Defaults to 30 already — **skip it** |
+| `SHOW_WISHES_EARLY` | `1` | ⛔ **Never set this on the live site** — it unlocks wishes before Dec 25 |
+
+**Why the first two are non-negotiable:** with empty values the app still boots, but
+`/api/health` reports `"storage":"file"` — meaning it's writing to Render's disk, which is wiped
+on every restart and every 15-minute sleep. Your trees would vanish. The moment those two
+variables are correct, health reports `"storage":"upstash"` and data is permanent.
+
+**How to check the admin token took effect:** `/admin` shows an "Unlock" screen when
+`ADMIN_TOKEN` is set. If it says *"Admin is switched off"*, the variable didn't save.
+
+---
+
+### 🟦 Advanced / other settings — leave ALL of these alone
+
+| Setting | Leave it as | Why |
+|---|---|---|
+| **Docker Command / Build Command (advanced)** | empty | `render.yaml` + defaults already handle it |
+| **Pre-Deploy Command** | empty | not needed |
+| **Health Check Path** | `/api/health` (or empty) | optional; the app answers it either way |
+| **Auto-Deploy** | **Yes** | redeploys automatically when you push to GitHub |
+| **Secret Files** | none | not needed |
+| **Persistent Disk** | **none** | free tier can't attach one — Upstash replaces it |
+| **Custom Domains** | skip for now | free `*.onrender.com` is fine (Part H later) |
+| **Environment Group** | none | not needed |
+| **Region** | Singapore | closest free region to you |
+| **Instance Type** | **Free** | the ₹0 requirement |
+
+> The only things on the whole page you must touch: **Name**, **Root Directory** (leave empty),
+> **Build Command**, **Start Command**, **Instance Type**, and the **3 environment variables**.
+> Everything under "Advanced" can stay untouched.
+
+
 7. Watch the log. You'll see `npm install`, then something like:
 
    ```
@@ -239,19 +337,40 @@ Until you do this, share links and the sitemap say `localhost`.
 
 # PART G — The admin console
 
-1. Go to `YOUR-URL/admin`.
-2. Paste the `ADMIN_TOKEN` you invented in A3.
-3. You'll see:
-   - Counts: trees, wishes, feedback, gifts, Secret Santa, wish lists
-   - **Every tree** with **Open / Wishes / Open now / Delete**
-   - The **feedback inbox**
-   - **Export backup** → downloads a full JSON of everything
-4. Click **Export backup** now and keep that file. It's your safety net.
+## How to find it
 
-If someone guesses your URL, they still can't get in — `/admin` shows a lock screen and
-`/api/admin/*` returns 401 without the token.
+Two ways:
 
----
+1. **Scroll to the bottom of any page** → click the small, dim **Admin** link at the end of the
+   footer links (right after Feedback). It's deliberately faint so visitors ignore it.
+2. **Or type it:** `https://YOUR-URL/admin`
+
+## Signing in
+
+Paste your `ADMIN_TOKEN` (the value you set in Part D) and click **Unlock**.
+The token is remembered on that device only.
+
+## What you get
+
+- Counts: trees, wishes, feedback, gifts, Secret Santa, wish lists, open trees, storage type
+- **Every tree**, with **Open / Wishes / Open now / Delete**
+- The **feedback inbox**
+- **Export backup** → downloads a full JSON of everything
+
+Click **Export backup** now and keep the file. It's your safety net.
+
+## What the different screens mean
+
+| What you see | What it means | Fix |
+|---|---|---|
+| **Unlock** box | Working correctly — enter your token | — |
+| **"Admin is switched off"** | No `ADMIN_TOKEN` env var on the host | Part D: add it, save, wait for redeploy |
+| **Unlock box, but the token is rejected** | Env var differs from what you typed (trailing space, wrong case) | Re-copy it from Render → Environment |
+| A 404 page | You're on the old version of the app (before this fix) | Redeploy with the current ZIP |
+
+> **Security notes:** `/admin` has `noindex` so search engines never list it. The admin API
+> returns **401** without the right token, and the token check uses a constant-time comparison.
+> Even so, treat the token like a password — anyone who has it can read every wish and delete trees.
 
 # PART H — Optional but recommended
 
@@ -300,6 +419,8 @@ on file = no bill, ever).
 | Symptom | Cause | Fix |
 |---|---|---|
 | Build fails: `Cannot find module` / `Missing script: start` | Files uploaded into a subfolder | Move `package.json` + `server.js` to the repo root |
+| Site shows `{"error":"Something went wrong on our side."}` but `/api/health` returns `{"ok":true}` | `public/` folder missing — uploader flattened it | See "If your repo already looks flat" above |
+| CSS/JS 404, page unstyled | `public/css` / `public/js` missing | Same fix — drag the folders, don't use the file picker |
 | `Your service is live` but page 502s | App crashed | **Logs** tab → read the last lines |
 | Build works, site loads, but says `storage":"file"` | Upstash vars missing/misspelled | Fix in **Environment**, save, wait for redeploy |
 | Trees vanish after a restart | Same as above | Same as above |

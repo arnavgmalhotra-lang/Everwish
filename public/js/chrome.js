@@ -40,6 +40,7 @@
         <a href="/gesture">Gesture Tree</a>
         <a href="/gifts">Gifts</a>
         <a href="/feedback">Feedback</a>
+        <a href="/admin" class="footer-admin">Admin</a>
       </div>
       <p class="fine">Deco My Tree · A free tree your friends decorate with wishes · Wishes open Dec 25</p>
     </footer>`;
