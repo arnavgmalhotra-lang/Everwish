@@ -162,6 +162,7 @@
   /* ────────────────────────── camera controls ────────────────────────── */
 
   const startBtn = document.getElementById('startCam');
+  const cameraHelp = document.getElementById('cameraHelp');
 
   function stopCamera() {
     ++cameraRequest;
@@ -192,17 +193,27 @@
   startBtn.addEventListener('click', async () => {
     if (stream) { stopCamera(); toast('Camera off'); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      statusEl.textContent = 'Camera unavailable — use HTTPS and check browser permissions';
+      statusEl.textContent = 'Camera unavailable';
+      cameraHelp.textContent = 'Camera access requires HTTPS and a supported browser. Open this page directly in Chrome, Safari, or Firefox.';
+      cameraHelp.hidden = false;
       toast('Camera needs a secure connection and a supported browser.');
       return;
     }
+    cameraHelp.hidden = true;
     const request = ++cameraRequest;
     const constraints = { video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' }, audio: false };
     state('starting');
     statusEl.textContent = 'Starting camera…';
     let acquired = null;
+    let phase = 'camera';
     try {
-      acquired = await navigator.mediaDevices.getUserMedia(constraints);
+      try {
+        acquired = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (err) {
+        // Some cameras reject even ideal settings. Retry using browser defaults.
+        if (!err || !['OverconstrainedError', 'ConstraintNotSatisfiedError', 'NotFoundError'].includes(err.name) || request !== cameraRequest || document.hidden) throw err;
+        acquired = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       if (request !== cameraRequest || document.hidden) {
         acquired.getTracks().forEach(t => t.stop());
         if (request === cameraRequest) stopCamera();
@@ -211,6 +222,7 @@
       stream = acquired;
       video.srcObject = stream;
       video.hidden = false;
+      phase = 'preview';
       await video.play();
       if (request !== cameraRequest) return;
       const track = stream.getVideoTracks()[0];
@@ -228,9 +240,25 @@
     } catch (err) {
       if (request !== cameraRequest) return;
       stopCamera();
-      const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
-      statusEl.textContent = denied ? 'Camera blocked — allow access in your browser' : 'Camera unavailable';
-      toast(denied ? 'Permit the camera in your address bar, then press Start again.' : 'Could not start the camera — check it is connected and try again.');
+      const name = (err && err.name) || 'UnknownError';
+      let message;
+      if (phase === 'preview') {
+        message = 'Camera opened but the preview could not play. Reload this page and try again.';
+      } else if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+        message = 'Camera permission was denied. Allow camera access in the browser site settings and your device privacy settings, then try again.';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        message = 'No camera was found. Check that your camera is connected and available to your browser.';
+      } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+        message = 'The camera could not be opened. Close other apps or tabs using it, check device privacy settings, then try again.';
+      } else if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+        message = 'This camera does not support the requested video settings. Try another camera or browser.';
+      } else {
+        message = 'The browser could not start the camera. Check camera permissions, close other camera apps, and try again.';
+      }
+      statusEl.textContent = 'Camera unavailable';
+      cameraHelp.textContent = message + ' (Browser error: ' + name + ')';
+      cameraHelp.hidden = false;
+      toast('Camera could not start — see the help below the button.');
     }
   });
 
