@@ -22,7 +22,7 @@ function setup(options = {}) {
     createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: options.frame() }) }) })
   };
   let rafCallback;
-  const tree = { fallback: !!options.fallback, setWishes(w) { this.wishes = w.slice(); }, orbit(x, y) { this.moves.push([x, y]); }, moves: [] };
+  const tree = { fallback: !!options.fallback, setGestureActive(active) { this.gestureActive = active; }, setWishes(w) { this.wishes = w.slice(); }, orbit(x, y) { this.moves.push([x, y]); }, moves: [] };
   const context = { document, navigator: { mediaDevices: { getUserMedia: options.getUserMedia || (() => Promise.resolve(options.stream)) } },
     DM: { toast() {}, fitStage: () => 400 }, DMChrome: { mount() {} }, DecoArt: { ornamentIds: ['bell'] },
     GL3D: { createTree: () => tree }, requestAnimationFrame: fn => { rafCallback = fn; return 1; }, cancelAnimationFrame() {},
@@ -117,4 +117,40 @@ test('busy camera gives specific help', async () => {
   await ui.elements.startCam.listeners.click();
   assert.match(ui.elements.cameraHelp.textContent, /other apps or tabs/);
   assert.match(ui.elements.cameraHelp.textContent, /NotReadableError/);
+});
+
+function renderer(reduced = false) {
+  let now = 0, nextFrame;
+  const gl = new Proxy({}, { get(target, key) {
+    if (typeof key === 'string' && /^[A-Z_0-9]+$/.test(key)) return 1;
+    if (key === 'getShaderParameter' || key === 'getProgramParameter') return () => true;
+    if (key === 'getAttribLocation') return () => 0;
+    return () => ({});
+  } });
+  const canvas = { clientWidth: 400, clientHeight: 400, getContext: () => gl, addEventListener() {} };
+  const window = { matchMedia: () => ({ matches: reduced }), devicePixelRatio: 1 };
+  const context = { window, document: { documentElement: { getAttribute: () => 'dark' } }, performance: { now: () => now }, requestAnimationFrame: fn => { nextFrame = fn; return 1; }, cancelAnimationFrame() {} };
+  vm.runInNewContext(glCode, context);
+  const tree = window.GL3D.createTree(canvas, { autoRotate: true, autoRotateSpeed: .1 });
+  return { tree, frame(time) { now = time; nextFrame(time); }, time(time) { now = time; } };
+}
+
+test('idle 3D tree spins, pauses for gestures, and resumes after a delay', () => {
+  const view = renderer();
+  const initial = view.tree.camera().yaw;
+  view.frame(2300); assert.ok(view.tree.camera().yaw > initial);
+  view.time(2400); view.tree.setGestureActive(true);
+  const paused = view.tree.camera().yaw; view.frame(5000);
+  assert.equal(view.tree.camera().yaw, paused);
+  view.time(5100); view.tree.setGestureActive(false);
+  view.frame(7000); assert.equal(view.tree.camera().yaw, paused);
+  view.frame(7400); assert.ok(view.tree.camera().yaw > paused);
+  view.time(7500); view.tree.orbit(.2, 0);
+  const manual = view.tree.camera().yaw; view.frame(8000); assert.equal(view.tree.camera().yaw, manual);
+});
+
+test('idle spinning respects reduced motion', () => {
+  const view = renderer(true); const initial = view.tree.camera().yaw;
+  view.frame(3000); view.frame(5000);
+  assert.equal(view.tree.camera().yaw, initial);
 });
