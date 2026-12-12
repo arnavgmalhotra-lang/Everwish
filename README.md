@@ -138,3 +138,7 @@ Music uses Upstash Redis when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_T
 On `/gesture`, visitors can start their camera and use an open hand to turn and tilt, pinch to zoom, a fist for a visual burst, a peace sign to add an ornament, or a thumbs up to reset the view. Hold the last three gestures briefly to avoid accidental activation. The sensitivity slider defaults to gentle. The tree spins slowly while idle, pauses during a gesture or drag, and respects reduced-motion preferences. The burst is visual only; it does not remove ornaments. Dragging and buttons remain available.
 
 The hand-tracking runtime and model are served from the `@mediapipe/hands` npm dependency when installed on the Node server (including Render); camera frames are processed in the browser. The first use downloads the model. If hand tracking cannot load, the page falls back to basic motion control. Camera access requires HTTPS and permission; WebGL is required for the interactive 3D view.
+
+### Mobile use
+
+The site adapts its navigation, forms, tree pages and creation wizard to smaller screens. On touch devices, drag a 3D tree to turn it and use two fingers to pinch-zoom; scroll the page outside the tree. Camera gestures require browser permission and an HTTPS connection on mobile too.

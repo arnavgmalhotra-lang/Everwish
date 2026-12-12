@@ -582,26 +582,52 @@
     const allowAutoRotate = opts.autoRotate !== false && !reduced;
 
     if (interactive) {
+      const pointers = new Map();
+      let pinchDistance = null;
+      const gap = () => {
+        const [a, b] = Array.from(pointers.values());
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      };
       canvas.addEventListener('pointerdown', e => {
+        // Keep mouse drags and one/two-finger gestures independent.
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         dragging = true; lastX = e.clientX; lastY = e.clientY; lastMove = performance.now();
-        canvas.setPointerCapture(e.pointerId);
+        if (pointers.size === 2) pinchDistance = gap();
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       });
       canvas.addEventListener('pointermove', e => {
-        if (!dragging) return;
-        cam.yaw += (e.clientX - lastX) * 0.0075;
-        cam.pitch = Math.max(-0.25, Math.min(0.85, cam.pitch + (e.clientY - lastY) * 0.005));
-        lastX = e.clientX; lastY = e.clientY; lastMove = performance.now();
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        lastMove = performance.now();
+        if (pointers.size === 2) {
+          const next = gap();
+          if (pinchDistance !== null) cam.dist = Math.max(5.2, Math.min(14, cam.dist - (next - pinchDistance) * 0.012));
+          pinchDistance = next;
+        } else if (pointers.size === 1) {
+          cam.yaw += (e.clientX - lastX) * 0.0075;
+          cam.pitch = Math.max(-0.25, Math.min(0.85, cam.pitch + (e.clientY - lastY) * 0.005));
+          lastX = e.clientX; lastY = e.clientY;
+        }
       });
-      const end = () => { dragging = false; };
+      const end = e => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.delete(e.pointerId);
+        pinchDistance = null;
+        dragging = pointers.size > 0;
+        // When a pinch ends, seed the remaining finger so it doesn't jump.
+        if (pointers.size === 1) { const p = pointers.values().next().value; lastX = p.x; lastY = p.y; }
+        else if (pointers.size === 2) pinchDistance = gap();
+      };
       canvas.addEventListener('pointerup', end);
       canvas.addEventListener('pointercancel', end);
-      canvas.addEventListener('pointerleave', end);
+      canvas.addEventListener('lostpointercapture', end);
       canvas.addEventListener('wheel', e => {
         e.preventDefault();
         lastMove = performance.now();
         cam.dist = Math.max(5.2, Math.min(14, cam.dist + Math.sign(e.deltaY) * 0.6));
       }, { passive: false });
-      canvas.addEventListener('dblclick', () => { cam.yaw = 0.5; cam.pitch = 0.14; cam.dist = 9.6; });
+      canvas.addEventListener('dblclick', () => { lastMove = performance.now(); cam.yaw = 0.5; cam.pitch = 0.14; cam.dist = opts.dist || 9.6; });
     }
 
     function resize() {

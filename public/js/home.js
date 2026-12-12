@@ -18,8 +18,7 @@
     { id: 'd7', ornament: 'gingerbread' }
   ];
   if (heroCanvas) {
-    const h = DM.fitStage(heroCanvas, { max: 470, pad: 250, min: 320 });
-    heroCanvas.parentElement.style.minHeight = h + 'px';
+    DM.fitStage(heroCanvas, { max: 470, pad: 250, min: 320 });
     GL3D.createTree(heroCanvas, {
       style: 'forest', topper: 'star', wishes: demoWishes, dist: 9.4, interactive: true
     });

@@ -127,12 +127,13 @@ function renderer(reduced = false) {
     if (key === 'getAttribLocation') return () => 0;
     return () => ({});
   } });
-  const canvas = { clientWidth: 400, clientHeight: 400, getContext: () => gl, addEventListener() {} };
+  const events = {};
+  const canvas = { clientWidth: 400, clientHeight: 400, getContext: () => gl, addEventListener(name, fn) { events[name] = fn; }, setPointerCapture() {} };
   const window = { matchMedia: () => ({ matches: reduced }), devicePixelRatio: 1 };
   const context = { window, document: { documentElement: { getAttribute: () => 'dark' } }, performance: { now: () => now }, requestAnimationFrame: fn => { nextFrame = fn; return 1; }, cancelAnimationFrame() {} };
   vm.runInNewContext(glCode, context);
   const tree = window.GL3D.createTree(canvas, { autoRotate: true, autoRotateSpeed: .1 });
-  return { tree, frame(time) { now = time; nextFrame(time); }, time(time) { now = time; } };
+  return { tree, events, frame(time) { now = time; nextFrame(time); }, time(time) { now = time; } };
 }
 
 test('idle 3D tree spins, pauses for gestures, and resumes after a delay', () => {
@@ -153,4 +154,25 @@ test('idle spinning respects reduced motion', () => {
   const view = renderer(true); const initial = view.tree.camera().yaw;
   view.frame(3000); view.frame(5000);
   assert.equal(view.tree.camera().yaw, initial);
+});
+
+
+test('one finger rotates and a two-finger pinch zooms without a jump', () => {
+  const view = renderer();
+  const event = (pointerId, x, y) => ({ pointerId, pointerType: 'touch', button: 0, clientX: x, clientY: y });
+  view.events.pointerdown(event(1, 100, 100));
+  view.events.pointermove(event(1, 120, 100));
+  const beforePinch = view.tree.camera();
+  assert.ok(beforePinch.yaw > .5);
+  view.events.pointerdown(event(2, 180, 100));
+  view.events.pointermove(event(2, 210, 100));
+  assert.ok(view.tree.camera().dist < beforePinch.dist);
+  assert.equal(view.tree.camera().yaw, beforePinch.yaw);
+  view.events.pointerup(event(2, 210, 100));
+  view.events.pointermove(event(1, 121, 100));
+  assert.ok(view.tree.camera().yaw - beforePinch.yaw < .02);
+  view.events.pointercancel(event(1, 121, 100));
+  const stopped = view.tree.camera().yaw;
+  view.events.pointermove(event(1, 200, 100));
+  assert.equal(view.tree.camera().yaw, stopped);
 });

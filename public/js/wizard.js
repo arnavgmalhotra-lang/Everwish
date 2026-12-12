@@ -26,7 +26,8 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     };
     b.addEventListener('click', () => { window.DMMusic.toggle(); setTimeout(paint, 30); });
-    document.getElementById('wiz').appendChild(b);
+    const close = document.getElementById('wizClose');
+    close.parentElement.insertBefore(b, close);
     paint();
   }
   setTimeout(wizardMusicButton, 200);

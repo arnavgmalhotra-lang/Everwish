@@ -374,10 +374,15 @@
   function fitStage(canvas, opts) {
     opts = opts || {};
     const max = opts.max || 440, pad = opts.pad || 264;
-    const h = Math.max(opts.min || 280, Math.min(max, window.innerHeight - pad));
-    if (canvas.parentElement) canvas.parentElement.style.height = h + 'px';
-    canvas.style.height = h + 'px';
-    return h;
+    function resizeStage() {
+      const h = Math.max(opts.min || 280, Math.min(max, window.innerHeight - pad));
+      if (canvas.parentElement) canvas.parentElement.style.height = h + 'px';
+      canvas.style.height = h + 'px';
+      return h;
+    }
+    const height = resizeStage();
+    window.addEventListener('resize', resizeStage, { passive: true });
+    return height;
   }
 
   function escapeHtml(s) {

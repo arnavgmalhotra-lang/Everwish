@@ -27,7 +27,7 @@
 
 .wiz-top {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
   align-items: center;
   gap: 12px;
   flex: 0 0 auto;
@@ -567,3 +567,15 @@
 }
 .wiz-music:hover { background: rgba(255,255,255,.1); color: var(--ink); }
 .wiz-music.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
+
+/* Keep the progress bar and controls usable on narrow, short phones. */
+@media (max-width: 380px) {
+  .wiz-top { grid-template-columns: 40px minmax(0, 1fr) 40px 40px; gap: 5px; }
+  .wiz-bar { gap: 4px; }
+  .wiz-bar i { width: clamp(18px, 6vw, 28px); }
+  .wiz-bar i { width: clamp(16px, 5vw, 22px); }
+  .wiz-title { font-size: 1.5rem; }
+}
+
+.wiz-top .wiz-music { grid-column: 3; grid-row: 1; position: static; width: 44px; height: 44px; }
+.wiz-top .wiz-close { grid-column: 4; grid-row: 1; }
