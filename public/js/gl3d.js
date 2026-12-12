@@ -703,6 +703,19 @@
         if (topper) look.topper = topper;
         uploadTree();
       },
+      // Direct camera control for external drivers (hand gestures, keyboard,
+      // on-screen sliders). Bypasses synthetic pointer events entirely.
+      orbit(dYaw, dPitch) {
+        if (typeof dYaw === 'number') cam.yaw += dYaw;
+        if (typeof dPitch === 'number') {
+          cam.pitch = Math.max(-0.25, Math.min(0.85, cam.pitch + dPitch));
+        }
+      },
+      zoom(delta) {
+        cam.dist = Math.max(5.2, Math.min(14, cam.dist + delta));
+      },
+      reset() { cam.yaw = 0.5; cam.pitch = 0.14; cam.dist = opts.dist || 9.6; },
+      camera() { return { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }; },
       resize,
       destroy() {
         running = false;

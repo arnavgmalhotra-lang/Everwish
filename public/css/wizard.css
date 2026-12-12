@@ -7,8 +7,10 @@
   overflow-x: hidden;
 }
 
-/* the wizard paints its own backdrop, so hide the footer chrome while inside */
+/* the wizard draws its own top bar and backdrop, so the site chrome is hidden
+   visually while still being mounted (its scripts power music + theme) */
 .wiz-body .site-footer { display: none; }
+.wiz-body header.topbar { display: none; }
 
 .wiz {
   position: relative;
@@ -545,3 +547,23 @@
   .wiz-tree, .wiz-tree.pop, .wiz-step { animation: none !important; }
   .wiz-bar i { transition: none; }
 }
+
+/* music control on the wizard's own bar (the site header is hidden here) */
+.wiz-music {
+  position: fixed;
+  z-index: 40;
+  top: 16px;
+  right: 68px;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(9, 26, 18, .6);
+  backdrop-filter: blur(10px);
+  color: var(--ink-soft);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+.wiz-music:hover { background: rgba(255,255,255,.1); color: var(--ink); }
+.wiz-music.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }

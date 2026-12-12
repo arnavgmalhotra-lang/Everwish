@@ -5,6 +5,32 @@
   const { api, toast, copy, setMine } = window.DM;
   const $ = id => document.getElementById(id);
 
+  // The wizard draws its own top bar (progress + close). We still mount the
+  // site chrome so the music / theme / menu controls exist for the shared
+  // scripts, then hide the bar itself in wizard.css.
+  DMChrome.mount({});
+
+  /* The site header is hidden on this page, so give the wizard its own music
+     control in the corner — it drives the very same DMMusic instance. */
+  function wizardMusicButton() {
+    if (!window.DMMusic || document.getElementById('wizMusic')) return;
+    const b = document.createElement('button');
+    b.id = 'wizMusic';
+    b.className = 'wiz-music';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Toggle background music');
+    const paint = () => {
+      const on = window.DMMusic.isPlaying();
+      b.textContent = on ? '♪' : '♪̸';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    b.addEventListener('click', () => { window.DMMusic.toggle(); setTimeout(paint, 30); });
+    document.getElementById('wiz').appendChild(b);
+    paint();
+  }
+  setTimeout(wizardMusicButton, 200);
+
   /* ───────────────────────── state ───────────────────────── */
 
   const STYLE_ORDER = ['forest', 'ice', 'rose', 'midnight', 'candy', 'snow', 'gold', 'noel'];

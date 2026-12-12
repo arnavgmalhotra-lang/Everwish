@@ -56,6 +56,21 @@
       if (window.DM && DM.applyTheme) {
         DM.applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
       }
+      // Background music mounts itself into the freshly built header.
+      if (window.DMMusic && DMMusic.mount) DMMusic.mount();
     }
   };
+
+  /* Every page loads chrome.js, so loading the ambience from here means the
+     music button appears site-wide without touching 14 separate HTML files. */
+  (function loadExtras() {
+    ['music', 'reminders'].forEach(name => {
+      if (document.querySelector('script[data-' + name + ']')) return;
+      const s = document.createElement('script');
+      s.src = '/js/' + name + '.js';
+      s.defer = true;
+      s.setAttribute('data-' + name, '1');
+      document.head.appendChild(s);
+    });
+  })();
 })();

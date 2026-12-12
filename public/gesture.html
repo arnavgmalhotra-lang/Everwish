@@ -17,14 +17,16 @@
   <div class="page-head">
     <p class="eyebrow"><span aria-hidden="true">✦</span> Hands-on decorating</p>
     <h1>AI Gesture Christmas Tree</h1>
-    <p>Swipe your hand next to your camera and the tree answers. Wave left or right to spin it, pinch to hang the next ornament. No camera? Use the buttons — the tree works either way.</p>
+    <p>Wave your hand in front of your camera and the tree turns with you — left, right, and a gentle tilt. No camera? Drag the tree with your mouse or use the buttons; it all works the same way.</p>
   </div>
 
   <div class="gesture-wrap">
     <div class="gesture-stage" id="gestureStage">
       <canvas id="gestureCanvas" aria-label="3D Christmas tree you can decorate"></canvas>
       <video id="camVideo" class="cam" autoplay playsinline muted hidden></video>
-      <span class="gesture-badge"><span class="dot-live"></span> <span id="gestureStatus">Demo mode — hand gestures on</span></span>
+      <span class="hand-dot" id="handDot" aria-hidden="true"></span>
+      <div class="motion-meter" id="motionMeter" aria-hidden="true"><i id="motionLevel"></i></div>
+      <span class="gesture-badge"><span class="dot-live"></span> <span id="gestureStatus">Demo mode — gestures off</span></span>
     </div>
 
     <div>
