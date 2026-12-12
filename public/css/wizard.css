@@ -1,0 +1,547 @@
+/* Deco My Tree — the onboarding wizard (create flow)
+   Full-bleed stage + 5 steps, matching the Winter Night design system. */
+
+.wiz-body {
+  min-height: 100dvh;
+  background: var(--bg-0);
+  overflow-x: hidden;
+}
+
+/* the wizard paints its own backdrop, so hide the footer chrome while inside */
+.wiz-body .site-footer { display: none; }
+
+.wiz {
+  position: relative;
+  z-index: 2;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 14px clamp(14px, 3vw, 28px) max(18px, env(safe-area-inset-bottom));
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+/* ───────────────────────────── top bar ───────────────────────────── */
+
+.wiz-top {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.wiz-back,
+.wiz-close {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, opacity .18s ease;
+}
+.wiz-back:hover,
+.wiz-close:hover { background: var(--surface-2); color: var(--ink); }
+.wiz-back[disabled] { opacity: 0; pointer-events: none; }
+
+.wiz-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.wiz-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.wiz-bar i {
+  display: block;
+  width: clamp(34px, 7vw, 62px);
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .16);
+  transition: background .3s ease, transform .3s ease;
+}
+.wiz-bar i.done { background: var(--gold); }
+.wiz-bar i.now { background: var(--gold); box-shadow: 0 0 12px rgba(245, 206, 134, .55); }
+
+.wiz-count {
+  font-size: .74rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--muted);
+  min-width: 34px;
+  text-align: left;
+}
+
+/* ───────────────────────────── headings ───────────────────────────── */
+
+.wiz-head {
+  text-align: center;
+  padding: clamp(10px, 2.4vh, 22px) 0 clamp(6px, 1.4vh, 14px);
+  flex: 0 0 auto;
+}
+
+.wiz-kicker {
+  display: inline-block;
+  font-size: .7rem;
+  font-weight: 900;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  opacity: .9;
+  margin-bottom: 8px;
+}
+
+.wiz-title {
+  font-family: var(--serif);
+  font-size: clamp(1.55rem, 4.6vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -.015em;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+
+.wiz-sub {
+  margin: 0;
+  font-size: clamp(.86rem, 1.9vw, .96rem);
+  color: var(--muted);
+}
+
+/* ───────────────────────────── the stage ───────────────────────────── */
+
+.wiz-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(280px, 42vh, 470px);
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  width: 100%;
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: background .5s ease, box-shadow .5s ease;
+}
+
+/* the soft vignette + horizon that makes each scene feel like a place */
+.wiz-stage::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 34%;
+  background: linear-gradient(to top, rgba(4, 12, 9, .55), transparent);
+  pointer-events: none;
+}
+
+.wiz-tree {
+  position: relative;
+  z-index: 1;
+  width: min(340px, 74vw);
+  filter: drop-shadow(0 26px 40px rgba(0, 0, 0, .45));
+  transform-origin: 50% 88%;
+  animation: wiz-tree-in .5s cubic-bezier(.2, .8, .3, 1) both;
+}
+.wiz-tree svg.deco-tree { width: 100%; height: auto; display: block; }
+
+/* thumbnails: crop the tree so the tile reads as canopy + topper, not the mound.
+   The SVG viewBox is 340x470 with the canopy at y 100-432, so we scale the svg
+   to ~88px and nudge it up to centre on the canopy. */
+.wiz-thumb { position: relative; }
+.wiz-thumb .deco-tree {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 88px;
+  height: auto;
+  transform: translate(-50%, calc(-50% - 9px));
+  display: block;
+  pointer-events: none;
+}
+
+@keyframes wiz-tree-in {
+  from { opacity: 0; transform: translateY(10px) scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* gentle pop whenever the style/topper changes */
+.wiz-tree.pop { animation: wiz-pop .42s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes wiz-pop {
+  0%   { transform: scale(1); }
+  42%  { transform: scale(1.035) translateY(-4px); }
+  100% { transform: scale(1); }
+}
+
+.wiz-name-badge {
+  position: absolute;
+  z-index: 2;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: rgba(6, 18, 13, .66);
+  border: 1px solid rgba(255, 255, 255, .16);
+  backdrop-filter: blur(10px);
+  font-size: .84rem;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ───────────────────────────── steps ───────────────────────────── */
+
+.wiz-step {
+  flex: 0 0 auto;
+  padding: clamp(12px, 2.4vh, 22px) 0 0;
+  animation: wiz-step-in .34s cubic-bezier(.2, .8, .3, 1) both;
+}
+@keyframes wiz-step-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── text inputs ── */
+
+.wiz-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 6px 8px 6px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  background: rgba(9, 26, 18, .62);
+  backdrop-filter: blur(8px);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.wiz-input-wrap:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px rgba(245, 206, 134, .14);
+}
+
+.wiz-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: clamp(1rem, 2.4vw, 1.15rem);
+  letter-spacing: .01em;
+  padding: 12px 4px;
+  outline: none;
+  text-transform: uppercase;
+}
+.wiz-input::placeholder {
+  text-transform: none;
+  font-weight: 700;
+  color: var(--muted);
+  opacity: .8;
+}
+
+.wiz-clear {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, .1);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background .16s ease;
+}
+.wiz-clear:hover { background: rgba(255, 255, 255, .18); }
+
+.wiz-input-count {
+  flex: 0 0 auto;
+  font-size: .72rem;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-right: 6px;
+}
+
+.wiz-skip {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.wiz-skip:hover { color: var(--ink-soft); }
+
+/* ── carousel picker (style / topper) ── */
+
+.wiz-picker {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, 100%);
+  margin: 0 auto 12px;
+}
+
+.wiz-arrow {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .05);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background .16s ease, transform .16s ease;
+}
+.wiz-arrow:hover { background: rgba(255, 255, 255, .12); transform: scale(1.05); }
+.wiz-arrow:active { transform: scale(.94); }
+
+.wiz-label { text-align: center; line-height: 1.25; }
+.wiz-label b {
+  display: block;
+  font-size: clamp(.98rem, 2.2vw, 1.1rem);
+  font-weight: 900;
+  color: var(--ink);
+}
+.wiz-label span {
+  display: block;
+  font-size: .72rem;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: .04em;
+}
+
+/* ── thumbnail strips ── */
+
+.wiz-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 62px;
+  gap: 8px;
+  justify-content: start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: 6px 2px 10px;
+  scrollbar-width: none;
+}
+.wiz-strip::-webkit-scrollbar { display: none; }
+
+.wiz-strip::after { content: ""; width: 4px; }
+
+.wiz-thumb {
+  scroll-snap-align: center;
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .05);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.wiz-thumb:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.wiz-thumb.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(245, 206, 134, .35), 0 8px 18px -8px rgba(0, 0, 0, .7);
+}
+.wiz-thumb svg { width: 100%; height: 100%; display: block; }
+
+.wiz-thumb.scene { width: 78px; height: 56px; }
+.wiz-strip-scenes { grid-auto-columns: 78px; }
+
+.wiz-thumb-emoji {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, .12), transparent 70%);
+}
+
+/* ───────────────────────────── footer ───────────────────────────── */
+
+.wiz-foot {
+  flex: 0 0 auto;
+  padding-top: clamp(10px, 2vh, 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.wiz-cta {
+  width: min(560px, 100%);
+  min-height: 56px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--berry-grad);
+  color: #fff;
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 900;
+  letter-spacing: .02em;
+  cursor: pointer;
+  box-shadow: 0 14px 30px -12px rgba(211, 69, 50, .7);
+  transition: transform .16s ease, filter .16s ease, box-shadow .16s ease;
+}
+.wiz-cta:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.wiz-cta:active { transform: translateY(0) scale(.99); }
+.wiz-cta[disabled] { opacity: .6; cursor: default; transform: none; }
+
+.wiz-hint {
+  margin: 0;
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ───────────────────────────── share step ───────────────────────────── */
+
+.share-box {
+  width: min(560px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+}
+
+.share-link {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong);
+  background: rgba(9, 26, 18, .66);
+  text-align: center;
+  overflow: hidden;
+}
+.share-link code {
+  font-size: .86rem;
+  font-weight: 800;
+  color: var(--gold);
+  word-break: break-all;
+}
+
+.share-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.wiz-open {
+  text-align: center;
+  font-weight: 900;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 8px;
+}
+.wiz-open:hover { text-decoration: underline; }
+
+/* ───────────────────── landscape backdrops (scenes) ───────────────────── */
+
+.scene-classic {
+  background: radial-gradient(120% 90% at 50% 0%, #0E2A20 0%, #07130E 62%, #04100B 100%);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, .55);
+}
+.scene-starry {
+  background:
+    radial-gradient(1.6px 1.6px at 18% 22%, #fff 40%, transparent 42%),
+    radial-gradient(1.6px 1.6px at 74% 18%, #fff 40%, transparent 42%),
+    radial-gradient(1.4px 1.4px at 42% 34%, #cfe7ff 40%, transparent 42%),
+    radial-gradient(1.6px 1.6px at 88% 42%, #fff 40%, transparent 42%),
+    radial-gradient(1.4px 1.4px at 30% 62%, #fff 40%, transparent 42%),
+    radial-gradient(1.4px 1.4px at 64% 70%, #eaf4ff 40%, transparent 42%),
+    radial-gradient(120% 90% at 50% 0%, #08131F 0%, #04090F 70%);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, .6);
+}
+.scene-hearth {
+  background:
+    radial-gradient(70% 60% at 50% 100%, rgba(255, 148, 66, .5) 0%, rgba(190, 80, 30, .18) 42%, transparent 70%),
+    linear-gradient(180deg, #21120B 0%, #150C07 60%, #0B0604 100%);
+  box-shadow: inset 0 0 110px rgba(0, 0, 0, .6);
+}
+.scene-snowglobe {
+  background:
+    radial-gradient(80% 70% at 50% 8%, rgba(196, 232, 255, .22) 0%, transparent 62%),
+    linear-gradient(180deg, #16303F 0%, #0C1D27 60%, #071319 100%);
+  box-shadow: inset 0 0 110px rgba(0, 0, 0, .5);
+}
+.scene-aurora {
+  background:
+    radial-gradient(60% 44% at 26% 20%, rgba(96, 255, 190, .34) 0%, transparent 66%),
+    radial-gradient(54% 40% at 76% 16%, rgba(120, 180, 255, .3) 0%, transparent 68%),
+    linear-gradient(180deg, #0A1B21 0%, #061219 62%, #040C10 100%);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, .55);
+}
+.scene-moonlight {
+  background:
+    radial-gradient(circle at 76% 16%, rgba(226, 236, 255, .3) 0%, transparent 16%),
+    radial-gradient(70% 60% at 50% 0%, #1B2245 0%, #101634 58%, #080C1E 100%);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, .6);
+}
+
+/* thumbnail versions of the same scenes */
+.wiz-thumb.scene-classic { background: linear-gradient(160deg, #0E2A20, #07130E); }
+.wiz-thumb.scene-starry { background: linear-gradient(160deg, #08131F, #04090F); }
+.wiz-thumb.scene-hearth { background: linear-gradient(160deg, #3A1D0E, #0B0604); }
+.wiz-thumb.scene-snowglobe { background: linear-gradient(160deg, #16303F, #071319); }
+.wiz-thumb.scene-aurora { background: linear-gradient(160deg, #10322A, #040C10); }
+.wiz-thumb.scene-moonlight { background: linear-gradient(160deg, #1B2245, #080C1E); }
+
+/* ───────────────────────────── light theme ───────────────────────────── */
+
+[data-theme="light"] .wiz { color: var(--ink); }
+[data-theme="light"] .wiz-input-wrap { background: rgba(255, 255, 255, .8); }
+[data-theme="light"] .wiz-name-badge {
+  background: rgba(255, 255, 255, .82);
+  color: var(--ink);
+  border-color: rgba(0, 0, 0, .1);
+}
+[data-theme="light"] .share-link { background: rgba(255, 255, 255, .85); }
+[data-theme="light"] .share-link code { color: var(--accent-deep); }
+
+/* ───────────────────────────── small screens ───────────────────────────── */
+
+@media (max-width: 560px) {
+  .wiz { padding-left: 14px; padding-right: 14px; }
+  .wiz-stage { min-height: 240px; border-radius: 18px; }
+  .wiz-tree { width: min(270px, 66vw); }
+  .wiz-strip { grid-auto-columns: 56px; }
+  .wiz-thumb { width: 56px; height: 56px; }
+  .wiz-thumb.scene { width: 70px; height: 50px; }
+  .wiz-strip-scenes { grid-auto-columns: 70px; }
+  .wiz-input { font-size: 1rem; }
+}
+
+@media (max-height: 720px) {
+  .wiz-title { font-size: 1.5rem; }
+  .wiz-stage { min-height: 200px; }
+  .wiz-tree { width: min(230px, 60vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiz-tree, .wiz-tree.pop, .wiz-step { animation: none !important; }
+  .wiz-bar i { transition: none; }
+}

@@ -141,7 +141,9 @@ app.use(express.json({ limit: '64kb' }));
 // token gate below ever runs, making the gate dead code. Block the gated page
 // from static resolution and let the route handler own it.
 app.use((req, res, next) => {
-  if (/^\/(admin|admin\.html)$/i.test(req.path)) return next();
+  // /admin  -> gated by requireAdmin-style route below
+  // /create -> the onboarding wizard (create.html is the old long form)
+  if (/^\/(admin|admin\.html|create|new-tree)(\/|$)/i.test(req.path)) return next();
   express.static(PUBLIC, { index: false, extensions: ['html'] })(req, res, next);
 });
 
@@ -349,6 +351,8 @@ app.get(['/admin', '/admin.html'], (req, res) => {
   }
   res.sendFile(path.join(PUBLIC, 'admin.html'));
 });
+
+app.get('/new-tree', (req, res) => res.sendFile(path.join(PUBLIC, 'wizard.html')));
 
 app.get('/w/:code', (req, res) => res.sendFile(path.join(PUBLIC, 'wishlist-friend.html')));
 app.get('/g/:code', (req, res) => res.sendFile(path.join(PUBLIC, 'gift.html')));
@@ -607,7 +611,10 @@ app.get('/santa/s/:code', (req, res) => {
 /* -------------------------------- pages --------------------------------- */
 
 const pages = ['/', '/create', '/top', '/me', '/favorites', '/advent', '/wishlist', '/santa', '/gesture', '/feedback', '/gifts'];
-pages.forEach(p => app.get(p, (req, res) => res.sendFile(path.join(PUBLIC, 'index.html'))));
+pages.forEach(p => {
+  if (p === '/create') return app.get('/create', (req, res) => res.sendFile(path.join(PUBLIC, 'wizard.html')));
+  app.get(p, (req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
+});
 
 // JSON-safe error handler: an unexpected failure returns a readable message
 // instead of an HTML stack trace (which used to look like a "broken tree").

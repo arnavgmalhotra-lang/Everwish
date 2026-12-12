@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New tree · Deco My Tree</title>
+<meta name="description" content="Five quick steps: name your tree, choose a style, pick a topper, set a background, then share one link.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/wizard.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body class="wiz-body">
+<div class="snow-layer" aria-hidden="true"></div>
+
+<!-- ─────────────────────────── the wizard ─────────────────────────── -->
+<main class="wiz" id="wiz" aria-live="polite">
+
+  <header class="wiz-top">
+    <button class="wiz-back" id="wizBack" type="button" aria-label="Go back">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="wiz-progress">
+      <span class="wiz-bar" id="wizBars" aria-hidden="true"></span>
+      <span class="wiz-count" id="wizCount">1 / 5</span>
+    </div>
+    <button class="wiz-close" id="wizClose" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <div class="wiz-head">
+    <p class="wiz-kicker" id="wizKicker">New tree</p>
+    <h1 class="wiz-title" id="wizTitle">What should we call you?</h1>
+    <p class="wiz-sub" id="wizSub">It goes on your tree.</p>
+  </div>
+
+  <!-- stage: the live tree -->
+  <div class="wiz-stage" id="wizStage">
+    <div class="wiz-tree" id="wizTree"></div>
+    <div class="wiz-name-badge" id="wizNameBadge" hidden></div>
+  </div>
+
+  <!-- ── step 1: your name ── -->
+  <section class="wiz-step" data-step="0">
+    <div class="wiz-input-wrap">
+      <button class="wiz-clear" id="ownerClear" type="button" aria-label="Clear">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+      <input id="ownerInput" class="wiz-input" type="text" maxlength="30" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <span class="wiz-input-count" id="ownerCount">0 / 30</span>
+    </div>
+  </section>
+
+  <!-- ── step 2: tree name ── -->
+  <section class="wiz-step" data-step="1" hidden>
+    <div class="wiz-input-wrap">
+      <button class="wiz-clear" id="nameClear" type="button" aria-label="Clear">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+      <input id="nameInput" class="wiz-input" type="text" maxlength="40" placeholder="e.g. Alex's Cozy Corner" autocomplete="off">
+      <span class="wiz-input-count" id="nameCount">0 / 40</span>
+    </div>
+    <button class="wiz-skip" id="nameSkip" type="button">Skip — use a default name</button>
+  </section>
+
+  <!-- ── step 3: tree style ── -->
+  <section class="wiz-step" data-step="2" hidden>
+    <div class="wiz-picker">
+      <button class="wiz-arrow" id="stylePrev" type="button" aria-label="Previous style">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="wiz-label"><b id="styleName">Forest</b><span id="styleIndex">1 / 8</span></div>
+      <button class="wiz-arrow" id="styleNext" type="button" aria-label="Next style">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="wiz-strip" id="styleStrip" role="listbox" aria-label="Tree style"></div>
+  </section>
+
+  <!-- ── step 4: topper ── -->
+  <section class="wiz-step" data-step="3" hidden>
+    <div class="wiz-picker">
+      <button class="wiz-arrow" id="topperPrev" type="button" aria-label="Previous topper">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="wiz-label"><b id="topperName">Star</b><span id="topperIndex">1 / 6</span></div>
+      <button class="wiz-arrow" id="topperNext" type="button" aria-label="Next topper">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="wiz-strip" id="topperStrip" role="listbox" aria-label="Tree topper"></div>
+  </section>
+
+  <!-- ── step 5: background ── -->
+  <section class="wiz-step" data-step="4" hidden>
+    <div class="wiz-strip wiz-strip-scenes" id="sceneStrip" role="listbox" aria-label="Background"></div>
+  </section>
+
+  <!-- ── step 6: share ── -->
+  <section class="wiz-step" data-step="5" hidden>
+    <div class="share-box">
+      <div class="share-link"><code id="shareLink"></code></div>
+      <button class="btn btn-primary" id="copyBtn" type="button" style="width:100%">Copy my link</button>
+      <div class="share-btns">
+        <button class="chip-btn wa" id="waBtn" type="button">WhatsApp</button>
+        <button class="chip-btn tg" id="tgBtn" type="button">Telegram</button>
+        <button class="chip-btn" id="xBtn" type="button">X</button>
+        <button class="chip-btn" id="nativeBtn" type="button" hidden>Share…</button>
+      </div>
+      <a class="wiz-open" id="openTreeBtn" href="#">Open my tree →</a>
+    </div>
+  </section>
+
+  <div class="wiz-foot">
+    <button class="wiz-cta" id="wizNext" type="button">Next</button>
+    <p class="wiz-hint" id="wizHint">Free · no sign-up · wishes open Dec 25</p>
+  </div>
+</main>
+
+<footer class="site-footer"></footer>
+
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/wizard.js"></script>
+</body>
+</html>
