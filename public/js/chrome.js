@@ -13,7 +13,7 @@
       `<a class="link" href="${href}" ${active === key ? 'style="color:var(--ink)"' : ''}>${label}</a>`;
     return `
     <header class="topbar">
-      <a class="brand" href="/">${brandMark()}<span>Deco My Tree</span></a>
+      <a class="brand" href="/" aria-label="Deco My Tree — home">${brandMark()}<span class="brand-name">Deco My Tree</span><span class="brand-short" aria-hidden="true">Deco</span></a>
       <nav class="topnav">
         ${link('/#how', 'How it works', 'how')}
         ${link('/top', 'Leaderboard', 'top')}
