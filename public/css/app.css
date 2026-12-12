@@ -970,3 +970,7 @@ a { color: var(--accent); }
   }
   .reminder-actions { flex-direction: row-reverse; align-self: stretch; justify-content: space-between; align-items: center; }
 }
+
+/* Harmless visual burst: the tree and ornaments remain intact. */
+.gesture-sparkle { position:absolute; left:50%; top:48%; z-index:5; pointer-events:none; color:#ffdc83; font-size:22px; text-shadow:0 0 12px #ffcb5c; }
+@media (prefers-reduced-motion: reduce) { .gesture-sparkle { display:none; } }

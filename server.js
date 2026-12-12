@@ -136,6 +136,8 @@ const ORNAMENTS = ['bauble-red', 'bauble-blue', 'bell', 'candy-cane', 'snowflake
 
 /* --------------------------------- api ---------------------------------- */
 
+// Self-host the hand-tracking runtime and model installed by npm.
+app.use('/vendor/mediapipe/hands', express.static(path.join(__dirname, 'node_modules/@mediapipe/hands'), { index: false, fallthrough: false }));
 app.use(express.json({ limit: '64kb' }));
 // `extensions: ['html']` would let /admin resolve to admin.html *before* the
 // token gate below ever runs, making the gate dead code. Block the gated page

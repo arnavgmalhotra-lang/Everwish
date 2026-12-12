@@ -221,7 +221,7 @@
             <a class="menu-row" href="/advent"><span class="m-ico" data-icon="calendar"></span><span class="m-label">Advent Calendar</span><span class="chev" data-icon="chev"></span></a>
             <a class="menu-row" href="/wishlist"><span class="m-ico" data-icon="list"></span><span class="m-label">Christmas Wish List</span><span class="chev" data-icon="chev"></span></a>
             <a class="menu-row" href="/santa"><span class="m-ico" data-icon="dice"></span><span class="m-label">Secret Santa</span><span class="chev" data-icon="chev"></span></a>
-            <a class="menu-row" href="/gesture"><span class="m-ico" data-icon="hand"></span><span class="m-label">Motion-controlled Christmas Tree</span><span class="chev" data-icon="chev"></span></a>
+            <a class="menu-row" href="/gesture"><span class="m-ico" data-icon="hand"></span><span class="m-label">Hand-controlled Christmas Tree</span><span class="chev" data-icon="chev"></span></a>
             <a class="menu-row" href="/gifts"><span class="m-ico" data-icon="gift"></span><span class="m-label">Send a gift</span><span class="chev" data-icon="chev"></span></a>
             <a class="menu-row" href="/top"><span class="m-ico" data-icon="chart"></span><span class="m-label">Leaderboard</span><span class="chev" data-icon="chev"></span></a>
           </div>
