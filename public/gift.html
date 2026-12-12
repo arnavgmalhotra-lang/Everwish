@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A gift for you · Deco My Tree</title>
+<meta name="description" content="Someone sent you a little gift. Tap the box to unwrap it.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.dataset.theme='dark';var s=localStorage.getItem('deco:theme');if(s)document.documentElement.setAttribute('data-theme',s);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main" style="max-width:720px">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Someone remembered</p>
+    <h1 id="giftHead">A gift for you</h1>
+    <p id="giftSub">Tap the box to unwrap it.</p>
+  </div>
+
+  <section class="panel">
+    <div class="unwrap-stage">
+      <div class="gift-box" id="giftBox" role="button" tabindex="0" aria-label="Unwrap the gift">
+        <div class="ribbon-v"></div>
+        <div class="box"><div class="shine"></div></div>
+        <div class="lid"></div>
+        <div class="bow">🎀</div>
+      </div>
+      <h3 style="margin:0" id="giftName">From someone lovely</h3>
+      <p class="muted small" id="giftHint">Tap the present to open it</p>
+
+      <div class="reveal" id="giftReveal" hidden>
+        <div class="gift-emoji" id="giftEmoji">🎁</div>
+        <h2 id="giftTitle"></h2>
+        <p class="muted" id="giftMeta"></p>
+        <p class="gift-note" id="giftNote"></p>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap">
+          <a class="btn btn-primary" href="/create">Hang a wish on their tree</a>
+          <button class="btn btn-ghost" id="giftAgain">Send one back</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/gift.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Wish List · Deco My Tree</title>
+<meta name="description" content="Write what your heart wants, share one link, and let friends claim a gift.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Write it, share it</p>
+    <h1>Christmas Wish List</h1>
+    <p>Write what your heart wants. Share one link and friends quietly claim something to bring on the 25th.</p>
+  </div>
+
+  <section class="panel" id="listPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+      <h2 style="margin:0">What I’m wishing for</h2>
+      <span class="pill" id="claimCount">0 of 0 claimed</span>
+    </div>
+    <p class="muted small">Up to 12 wishes. The emoji is picked for you — no decisions needed.</p>
+
+    <form class="item-form" id="itemForm" autocomplete="off">
+      <input id="itemName" maxlength="60" placeholder="Something you’d love…" aria-label="Wish">
+      <input id="itemNote" maxlength="80" placeholder="A small note (optional)" aria-label="Note">
+      <input id="itemPrice" maxlength="16" placeholder="₹ / $" aria-label="Price hint">
+      <button class="btn btn-ghost btn-sm" type="submit">Add</button>
+    </form>
+
+    <div class="wish-items" id="wishItems" style="margin-top:14px"></div>
+
+    <label class="field" style="margin-top:18px">
+      <span class="label">Your name</span>
+      <input type="text" id="ownerName" maxlength="24" placeholder="e.g. Riya" autocomplete="off">
+    </label>
+    <button class="btn btn-primary btn-wide" id="shareListBtn"><span data-icon="share"></span> Create my shared list</button>
+
+    <div class="share-row" id="shareRow" hidden>
+      <div class="share-link-box">
+        <code id="listLink"></code>
+        <button class="chip-btn" id="copyListBtn" type="button">Copy link</button>
+      </div>
+      <div class="share-btns">
+        <button class="chip-btn wa" id="listWa" type="button">WhatsApp</button>
+        <button class="chip-btn tg" id="listTg" type="button">Telegram</button>
+        <button class="chip-btn" id="listOpen" type="button">Open friend view</button>
+      </div>
+      <p class="small muted" style="margin:4px 0 0">Anyone with the link can claim a wish. Claims update live when they reload.</p>
+    </div>
+  </section>
+
+  <div class="note-strip" style="margin-top:16px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+    <span>Tip: pair a wish list with a tree. Friends who claim a wish can also hang an anonymous hint on your Christmas tree — the whole thing opens December 25.</span>
+  </div>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/wishlist.js"></script>
+</body>
+</html>

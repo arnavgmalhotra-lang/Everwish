@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard · Deco My Tree</title>
+<meta name="description" content="The trees with the most wishes this season.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+<main class="top-main">
+  <div class="top-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> The wish board</p>
+    <h1>Leaderboard</h1>
+    <p class="muted">Ranked by wishes received. Fill your branches and climb the board.</p>
+  </div>
+  <div class="lb-list" id="topList"></div>
+</main>
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script>
+(function(){
+  DMChrome.mount({ active: 'top' });
+  const list = document.getElementById('topList');
+  DM.api('/top').then(d => {
+    if (!d.trees.length) {
+      list.innerHTML = '<div class="empty-state"><div id="et"></div><p>No trees on the board yet.<br>Be the first — <a href="/create">create your tree</a>.</p></div>';
+      document.getElementById('et').innerHTML = DecoArt.treeSVG({style:'snow', topper:'star'});
+      return;
+    }
+    list.innerHTML = d.trees.map(t => `
+      <a class="lb-row" href="/t/${encodeURIComponent(t.code)}">
+        <span class="lb-rank">${t.rank}</span>
+        <span class="lb-tree">${DecoArt.treeSVG({style:t.style, topper:t.topper})}</span>
+        <span class="lb-name">${DM.escapeHtml(t.name)}<br><span class="lb-owner">by ${DM.escapeHtml(t.owner)}</span></span>
+        <span class="lb-count">${t.wishCount} ${t.wishCount===1?'wish':'wishes'}</span>
+      </a>`).join('');
+  }).catch(() => { list.innerHTML = '<p class="empty-state">Could not load the leaderboard.</p>'; });
+})();
+</script>
+</body>
+</html>

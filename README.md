@@ -1,1 +1,128 @@
-# Everwish
+# Deco My Tree 🎄
+
+A free online Christmas tree your friends decorate with wishes — a working clone of
+[decomytree.net](http://decomytree.net) with original artwork, a real 3D tree, and a full
+suite of Christmas side-tools.
+
+**Made with ♥ by Arnav Malhotra**
+
+Plant a tree → share one link → friends hang ornaments with wishes → everything opens **Dec 25**.
+
+## Run it
+
+```bash
+cd deco-my-tree
+npm install        # express (+ serverless-http for Netlify)
+node server.js     # → http://localhost:3000
+```
+
+Data is stored locally in `data/db.json` (created on first save).
+
+**Deploy free:** start with **`GET-LIVE.md`** — complete step-by-step guide (Render).
+Netlify is also supported (`netlify.toml` included). Both use a free Upstash Redis database so
+trees survive restarts. Set `SITE_URL` when deploying so
+share pages emit correct Open Graph URLs: `SITE_URL=https://yourdomain.com node server.js`.
+
+## Design: Winter Night (dark) + Frosted Daylight (light)
+
+- **Dark "Winter Night" is the default**: deep pine gradients, gold and mint accents, glowing snow.
+- A **theme toggle** in every header flips to "Frosted Daylight"; the choice is remembered in
+  `localStorage` and the 3D scene re-tunes its materials for each theme.
+- The whole UI is a custom design system in `public/css/app.css` (CSS variables, no external fonts
+  or assets — the site works fully offline).
+
+## Pages
+
+| Page | Route | What it does |
+|---|---|---|
+| Home | `/` | Hero with a **live interactive 3D tree**, features, all 20 ornaments, sealed-letter demo, "More Christmas fun" grid, leaderboard, FAQ |
+| Create | `/create` | Name + note, **8 tree styles**, **6 toppers**, live preview, share screen (copy, WhatsApp, Telegram, X) |
+| Tree | `/t/:code` | Server-rendered share page with OG tags; **3D tree** and a "View ornaments" 2D mode; friends hang one wish each |
+| Leaderboard | `/top` | Trees ranked by wishes received |
+| My trees / Account | `/me` | Trees saved on this device, display name, emoji avatar |
+| My favorites | `/favorites` | Trees you starred (☆ button on any tree page) |
+| Advent Calendar | `/advent` | **24 doors**, one small kindness a day, unlock by date, personal notes saved locally |
+| Christmas Wish List | `/wishlist` | Write up to 12 wishes → get a shareable link friends can quietly claim (`/w/:code`) |
+| Secret Santa | `/santa` | Add a group, draw a fair derangement, each person gets a **private reveal link** (`/santa/s/:code`) |
+| AI Gesture Tree | `/gesture` | A 3D tree that responds to hand movement via the camera — processed **entirely on-device** |
+| Send a gift | `/gifts` | Pick a gift, write a note, get an **unwrappable gift link** (`/g/:code`) |
+| Feedback | `/feedback` | Idea / Bug / Love messages stored server-side |
+
+## The menu
+
+A slide-in drawer (menu icon, top-right) mirrors the classic layout:
+**My trees · My account · My favorites · Enter a tree code** — then
+**More Christmas fun**: Advent Calendar, Christmas Wish List, Secret Santa,
+AI Gesture Christmas Tree, Send a gift, Leaderboard — then **Language** (8 languages) and
+**Feedback**, with the *Made with ♥ by Arnav Malhotra* credit pinned at the bottom.
+
+## The 3D tree (`public/js/gl3d.js`)
+
+A ~500-line dependency-free WebGL engine (no three.js, no CDN):
+
+- Real geometry: 7 tapered tree tiers with skirted edges, trunk, snowy mound.
+- **~15 ornament shapes** built procedurally (baubles, bells, snowman, santa, reindeer, penguin,
+  gift, cocoa, rocking horse…), instanced around the cone so they sit *on* the branches.
+- 6 toppers as extruded stars, bells, bows, crowns and snowflakes.
+- Twinkle lights with soft tinted glow, drifting snow particles, and a starfield backdrop.
+- **Orbit controls**: drag to spin, wheel to zoom, double-click to reset; gentle auto-rotate that
+  pauses while you interact.
+- Respects `prefers-reduced-motion`, pauses off-screen, and **falls back to the SVG tree** if WebGL
+  is unavailable.
+
+## The sealed-wish rules (enforced by the API)
+
+- A wish is **sealed** until Dec 25 — visitors see *who* sent it and *which ornament*, never the text.
+- The **writer** can always re-read their own wish; the **tree owner** (device token in
+  `localStorage`) can too. Everyone else gets a 403 with a sealed state.
+- "Hide my name" makes a wish anonymous to everyone, including the owner.
+- "Let others read it" marks a wish public; enforced on opening day.
+- One wish per friend per tree; 12 ornaments per page in the 2D view.
+
+There's also a **"Demo: peek inside"** button on sealed wishes so you can preview opening day
+before Dec 25 — remove it from `tree-page.js` if you want a fully locked experience.
+
+## API summary
+
+```
+POST   /api/trees                       { name, owner, note, style, topper } → { code }
+GET    /api/trees/:code                 → { tree, wishes[] }
+PATCH  /api/trees/:code                 { style, topper, name }
+POST   /api/trees/:code/wishes          { message, ornament, from, anonymous, public }
+GET    /api/trees/:code/wishes/:id      (403 + sealed unless writer/owner)
+GET    /api/top                         leaderboard
+GET    /api/stats                       { trees, wishes }
+
+POST   /api/santa                       { giver, receiver } → { code }
+GET    /api/santa/:code                 → { giver, receiver }
+POST   /api/wishlists                   { owner, items[] } → { code }
+GET    /api/wishlists/:code
+POST   /api/wishlists/:code/claim       { index }
+POST   /api/gifts                       { to, from, note, gift } → { code }
+GET    /api/gifts/:code
+POST   /api/feedback                    { name, email, kind, message }
+```
+
+## Structure
+
+```
+server.js                 Express API + JSON store + server-rendered tree & santa pages
+public/
+  index.html  create.html  top.html  me.html  favorites.html
+  advent.html wishlist.html wishlist-friend.html santa.html
+  gesture.html gifts.html gift.html feedback.html
+  css/app.css             Design system: Winter Night + Frosted Daylight themes
+  js/
+    gl3d.js               Dependency-free WebGL engine + orbit controls
+    tree-art.js           SVG kit: 8 palettes, 6 toppers, 20 ornaments
+    app.js                Theme, drawer menu, modals, icons, snow, API client, pickers
+    chrome.js             Shared header + footer with the credit
+    home.js create.js tree-page.js top? (inline)
+    advent.js wishlist.js wishlist-friend.js santa.js gesture.js gifts.js gift.js
+    me.js favorites.js feedback.js
+  img/favicon.svg
+```
+
+All artwork is drawn in code (SVG + WebGL geometry), so the site works fully offline with no image
+requests. The leaderboard is seeded with demo trees so the board isn't empty; delete `data/db.json`
+for a clean slate.

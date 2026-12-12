@@ -1,0 +1,673 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const PUBLIC = path.join(__dirname, 'public');
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+/* ------------------------------- config ---------------------------------- */
+
+// Opening day. SHOW_WISHES_EARLY=1 previews everything without waiting.
+const OPEN_MONTH = 12; // December
+const OPEN_DAY = 25;
+const FORCE_OPEN = process.env.SHOW_WISHES_EARLY === '1';
+
+function isOpenNow() {
+  if (FORCE_OPEN) return true;
+  const now = new Date();
+  return now.getMonth() + 1 > OPEN_MONTH || (now.getMonth() + 1 === OPEN_MONTH && now.getDate() >= OPEN_DAY);
+}
+
+/* ---------------------------------- db ----------------------------------- */
+// Free hosting: if Upstash Redis env vars exist (Vercel KV / Neon / Upstash
+// directly) the shop uses serverless Redis; otherwise a local JSON file.
+//   UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+//   (or KV_REST_API_URL / KV_REST_API_TOKEN — the Vercel KV names)
+const KV_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+const USE_KV = !!(KV_URL && KV_TOKEN);
+
+let db = { trees: {} };
+let saveTimer = null;
+
+async function kvCommand(cmd) {
+  const res = await fetch(KV_URL, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + KV_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify(cmd)
+  });
+  if (!res.ok) throw new Error('kv ' + res.status);
+  return res.json();
+}
+
+async function loadFromKV() {
+  try {
+    const r = await kvCommand(['GET', 'deco:db']);
+    if (r && r.result) {
+      const parsed = JSON.parse(r.result);
+      if (parsed && parsed.trees) return parsed;
+    }
+  } catch (e) { console.error('KV load failed, starting fresh:', e.message); }
+  return { trees: {} };
+}
+
+// Pending writes. On a normal server the 250 ms debounce is invisible; in a
+// serverless function the process can be frozen the moment the response is
+// sent, so on Netlify we await flushSaves() before replying (see flushSaves).
+const pendingSaves = new Set();
+let dirty = false;
+
+function writeNow() {
+  const payload = JSON.stringify(db);
+  if (USE_KV) {
+    const p = kvCommand(['SET', 'deco:db', payload])
+      .catch(e => { console.error('KV save failed:', e.message); });
+    pendingSaves.add(p);
+    p.finally(() => pendingSaves.delete(p));
+    return p;
+  }
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DB_FILE, payload);
+  } catch (e) { console.error('save failed', e); }
+  return Promise.resolve();
+}
+
+function save() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { dirty = false; writeNow(); }, 250);
+}
+
+// Called by the serverless wrapper right before the response goes out, so no
+// write is ever lost to a frozen container.
+async function flushSaves() {
+  if (dirty) {
+    dirty = false;
+    clearTimeout(saveTimer);
+    await writeNow();
+  }
+  if (pendingSaves.size) await Promise.all([...pendingSaves]);
+}
+
+const code10 = () => crypto.randomBytes(8).toString('base64url').slice(0, 10);
+const code6 = () => crypto.randomBytes(5).toString('base64url').slice(0, 6);
+
+function publicTree(t) {
+  return {
+    code: t.code, name: t.name, style: t.style, topper: t.topper,
+    owner: t.owner, note: t.note || '',
+    wishCount: t.wishes.length,
+    createdAt: t.createdAt,
+    openDate: t.openDate
+  };
+}
+function publicWish(w, viewerToken, tree) {
+  const isWriter = !!viewerToken && viewerToken === w.senderToken;
+  const isTreeOwner = !!viewerToken && !!tree && normTok(viewerToken) !== '' && normTok(viewerToken) === normTok(tree.ownerToken);
+  const visitorsCanRead = w.public && isOpenNow();
+  const readable = isWriter || isTreeOwner || visitorsCanRead;
+  return {
+    id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
+    ornament: w.ornament, createdAt: w.createdAt,
+    opened: readable,
+    preview: isWriter ? w.message.slice(0, 90) : null,
+    readOnly: readable && !isWriter
+  };
+}
+// Trees created before owner tokens existed have no ownerToken — never call
+// .replace() on undefined. This normaliser makes every comparison null-safe.
+const normTok = t => String(t == null ? '' : t).replace(/^owner:/, '');
+
+function tokenOf(req) {
+  return String(req.get('x-deco-token') || req.query.token || '').slice(0, 64);
+}
+const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
+const STYLES = ['forest', 'ice', 'rose', 'midnight', 'candy', 'snow', 'gold', 'noel'];
+const TOPPERS = ['star', 'northstar', 'bell', 'bow', 'crown', 'snowflake'];
+const ORNAMENTS = ['bauble-red', 'bauble-blue', 'bell', 'candy-cane', 'snowflake', 'gingerbread',
+  'snowman', 'santa', 'reindeer', 'penguin', 'stocking', 'gift', 'envelope', 'mittens',
+  'bow', 'holly', 'pinecone', 'house', 'cocoa', 'horse'];
+
+/* --------------------------------- api ---------------------------------- */
+
+app.use(express.json({ limit: '64kb' }));
+app.use(express.static(PUBLIC, { index: false, extensions: ['html'] }));
+
+app.get('/api/health', (req, res) => res.json({ ok: true, storage: USE_KV ? 'upstash' : 'file', open: isOpenNow() }));
+
+app.get('/sitemap.xml', (req, res) => {
+  const base = SITE;
+  const pages = ['/', '/create', '/top', '/advent', '/wishlist', '/santa', '/gesture', '/gifts', '/feedback'];
+  const rows = pages.map(function (p) { return '  <url><loc>' + base + p + '</loc></url>'; }).join('\n');
+  res.set('Content-Type', 'application/xml');
+  res.send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + '\n</urlset>');
+});
+
+app.post('/api/trees', (req, res) => {
+  const b = req.body || {};
+  const name = clean(b.name, 40);
+  if (!name) return res.status(400).json({ error: 'Give your tree a name.' });
+  let code = code10();
+  while (db.trees[code]) code = code10();
+  const rawTok = String(b.ownerToken || req.get('x-deco-token') || '').replace(/^owner:/, '').slice(0, 64);
+  const ownerToken = 'owner:' + rawTok;
+  const tree = {
+    code, ownerToken, name,
+    style: STYLES.includes(b.style) ? b.style : 'forest',
+    topper: TOPPERS.includes(b.topper) ? b.topper : 'star',
+    owner: clean(b.owner, 24) || 'Tree owner',
+    note: clean(b.note, 140),
+    createdAt: Date.now(),
+    openDate: '2026-12-25',
+    wishes: []
+  };
+  db.trees[code] = tree;
+  save();
+  res.status(201).json({ code, tree: publicTree(tree) });
+});
+
+app.get('/api/trees/:code', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const tok = tokenOf(req);
+  const wishes = t.wishes.map(w => publicWish(w, tok, t));
+  const tree = publicTree(t);
+  tree.isOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
+  res.set(NO_STORE).json({ tree, wishes, open: isOpenNow(), openDate: `${OPEN_DAY} Dec` });
+});
+
+app.patch('/api/trees/:code', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const b = req.body || {};
+  if (b.name != null) {
+    const n = clean(b.name, 40);
+    if (n) t.name = n;
+  }
+  if (STYLES.includes(b.style)) t.style = b.style;
+  if (TOPPERS.includes(b.topper)) t.topper = b.topper;
+  save();
+  res.json({ tree: publicTree(t) });
+});
+
+app.post('/api/trees/:code/wishes', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const b = req.body || {};
+  const message = String(b.message == null ? '' : b.message).trim().slice(0, 500);
+  if (!message) return res.status(400).json({ error: 'Write a wish first.' });
+  const senderToken = String(b.senderToken || tokenOf(req) || '').slice(0, 64);
+  if (!senderToken) return res.status(400).json({ error: 'Missing sender token.' });
+  if (t.wishes.some(w => w.senderToken === senderToken)) {
+    return res.status(409).json({ error: 'You already hung a wish on this tree.' });
+  }
+  const w = {
+    id: code6(),
+    from: b.anonymous ? '' : (clean(b.from, 24) || 'A friend'),
+    anonymous: !!b.anonymous,
+    ornament: ORNAMENTS.includes(b.ornament) ? b.ornament : 'bauble-red',
+    message,
+    createdAt: Date.now(),
+    senderToken,
+    public: !!b.public
+  };
+  t.wishes.push(w);
+  save();
+  res.status(201).json({ wish: { id: w.id, ornament: w.ornament } });
+});
+
+app.get('/api/trees/:code/wishes/:wid', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const w = t.wishes.find(x => x.id === req.params.wid);
+  if (!w) return res.status(404).json({ error: 'Wish not found' });
+  const tok = tokenOf(req);
+  const isWriter = !!tok && tok === w.senderToken;
+  const isTreeOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
+  const visitorsCanRead = w.public && isOpenNow();
+  if (!isWriter && !isTreeOwner && !visitorsCanRead) {
+    return res.status(403).json({
+      error: 'This wish is still sealed.',
+      sealed: true,
+      opensOn: `${OPEN_DAY} Dec`,
+      from: w.anonymous ? 'Anonymous' : w.from
+    });
+  }
+  res.set(NO_STORE).json({
+    wish: {
+      id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
+      ornament: w.ornament, message: w.message,
+      createdAt: w.createdAt, opened: true
+    }
+  });
+});
+
+/* ------------------------------ santa ------------------------------ */
+app.post('/api/santa', (req, res) => {
+  const b = req.body || {};
+  const giver = clean(b.giver, 30), receiver = clean(b.receiver, 30);
+  if (!giver || !receiver) return res.status(400).json({ error: 'Missing giver or receiver.' });
+  const code = code10();
+  db.santa = db.santa || {};
+  db.santa[code] = { giver, receiver, createdAt: Date.now() };
+  save();
+  res.status(201).json({ code });
+});
+
+app.get('/api/santa/:code', (req, res) => {
+  const s = (db.santa || {})[req.params.code];
+  if (!s) return res.status(404).json({ error: 'Secret Santa link not found.' });
+  res.set(NO_STORE).json({ giver: s.giver, receiver: s.receiver });
+});
+
+/* ---------------------------- wish lists ---------------------------- */
+app.post('/api/wishlists', (req, res) => {
+  const b = req.body || {};
+  const owner = clean(b.owner, 24) || 'A friend';
+  const items = Array.isArray(b.items) ? b.items.slice(0, 20).map(it => ({
+    name: clean(it.name, 60), note: clean(it.note, 80), price: clean(it.price, 16), claimed: false
+  })).filter(it => it.name) : [];
+  const code = code10();
+  db.wishlists = db.wishlists || {};
+  db.wishlists[code] = { code, owner, items, createdAt: Date.now() };
+  save();
+  res.status(201).json({ code });
+});
+
+app.get('/api/wishlists/:code', (req, res) => {
+  const w = (db.wishlists || {})[req.params.code];
+  if (!w) return res.status(404).json({ error: 'Wish list not found.' });
+  res.set(NO_STORE).json({ owner: w.owner, items: w.items.map((it, i) => ({ i, name: it.name, note: it.note, price: it.price, claimed: it.claimed })) });
+});
+
+app.post('/api/wishlists/:code/claim', (req, res) => {
+  const w = (db.wishlists || {})[req.params.code];
+  if (!w) return res.status(404).json({ error: 'Wish list not found.' });
+  const i = Number((req.body || {}).index);
+  if (!(i >= 0 && i < w.items.length)) return res.status(400).json({ error: 'Bad index' });
+  w.items[i].claimed = !w.items[i].claimed;
+  save();
+  res.json({ claimed: w.items[i].claimed });
+});
+
+/* ----------------------------- feedback ----------------------------- */
+app.post('/api/feedback', (req, res) => {
+  const b = req.body || {};
+  const message = String(b.message || '').trim().slice(0, 1200);
+  if (!message) return res.status(400).json({ error: 'Write a message first.' });
+  db.feedback = db.feedback || [];
+  db.feedback.push({
+    id: code6(), name: clean(b.name, 30), email: clean(b.email, 80),
+    kind: clean(b.kind, 20) || 'Idea', message, createdAt: Date.now()
+  });
+  save();
+  res.status(201).json({ ok: true });
+});
+
+/* --------------------------- gift notes ----------------------------- */
+app.post('/api/gifts', (req, res) => {
+  const b = req.body || {};
+  const to = clean(b.to, 24), from = clean(b.from, 24), note = String(b.note || '').trim().slice(0, 400);
+  const gift = clean(b.gift, 20) || 'cozy';
+  if (!to) return res.status(400).json({ error: 'Who is this gift for?' });
+  const code = code10();
+  db.gifts = db.gifts || {};
+  db.gifts[code] = { to, from: from || 'Anonymous', note, gift, createdAt: Date.now() };
+  save();
+  res.status(201).json({ code });
+});
+
+app.get('/api/gifts/:code', (req, res) => {
+  const g = (db.gifts || {})[req.params.code];
+  if (!g) return res.status(404).json({ error: 'Gift not found.' });
+  res.set(NO_STORE).json({ to: g.to, from: g.from, note: g.note, gift: g.gift });
+});
+
+/* --------------------------- wishlist & gift pages -------------------------- */
+app.get('/admin', (req, res) => {
+  if (!ADMIN_TOKEN) return res.status(404).send('<h1>Admin is switched off</h1><p>Set the ADMIN_TOKEN environment variable to enable it.</p>');
+  res.sendFile(path.join(PUBLIC, 'admin.html'));
+});
+
+app.get('/w/:code', (req, res) => res.sendFile(path.join(PUBLIC, 'wishlist-friend.html')));
+app.get('/g/:code', (req, res) => res.sendFile(path.join(PUBLIC, 'gift.html')));
+
+app.get('/api/top', (req, res) => {
+  const list = Object.values(db.trees)
+    .filter(t => t.wishes.length > 0)
+    .sort((a, b) => b.wishes.length - a.wishes.length)
+    .slice(0, 50)
+    .map((t, i) => ({ rank: i + 1, ...publicTree(t) }));
+  res.set(NO_STORE).json({ trees: list });
+});
+
+// "When too many people decorate at once, we open the tree" — set the threshold
+// in tree settings; once unique tokens pass it, wishes on that tree unlock.
+const AUTO_OPEN_AT = Number(process.env.AUTO_OPEN_WISHES || 30);
+app.post('/api/trees/:code/open', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  t.autoOpen = true;
+  save();
+  res.json({ ok: true, open: true });
+});
+
+function treeGloballyOpen(t) {
+  if (isOpenNow() || t.autoOpen) return true;
+  const unique = new Set(t.wishes.map(w => w.senderToken)).size;
+  if (unique >= AUTO_OPEN_AT) { t.autoOpen = true; save(); return true; }
+  return false;
+}
+
+app.get('/api/stats', (req, res) => {
+  const trees = Object.values(db.trees);
+  const wishes = trees.reduce((n, t) => n + t.wishes.length, 0);
+  res.set(NO_STORE).json({ trees: trees.length, wishes });
+});
+
+/* --------------------------------- admin --------------------------------- */
+// Protected by ADMIN_TOKEN. If it is not set, the admin page is disabled
+// (returns 404) so a public deployment never leaks anyone's data.
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+function adminOK(req) {
+  if (!ADMIN_TOKEN) return false;
+  const given = String(req.get('x-admin-token') || req.query.token || '');
+  if (given.length !== ADMIN_TOKEN.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(ADMIN_TOKEN));
+}
+function requireAdmin(req, res, next) {
+  if (adminOK(req)) return next();
+  if (!ADMIN_TOKEN) return res.status(404).json({ error: 'Not found' });
+  res.status(401).json({ error: 'Admin token required.' });
+}
+
+app.get('/api/admin/overview', requireAdmin, (req, res) => {
+  const trees = Object.values(db.trees);
+  const wishes = trees.reduce((n, t) => n + t.wishes.length, 0);
+  const openTrees = trees.filter(t => treeGloballyOpen(t)).length;
+  res.set(NO_STORE).json({
+    stats: {
+      trees: trees.length, wishes, feedback: (db.feedback || []).length,
+      gifts: Object.keys(db.gifts || {}).length, santa: Object.keys(db.santa || {}).length,
+      wishlists: Object.keys(db.wishlists || {}).length, openTrees,
+      storage: USE_KV ? 'upstash' : 'file', openNow: isOpenNow()
+    },
+    trees: trees
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(t => ({
+        code: t.code, name: t.name, owner: t.owner, style: t.style, topper: t.topper,
+        wishes: t.wishes.length, createdAt: t.createdAt, autoOpen: !!t.autoOpen,
+        hasOwner: !!t.ownerToken
+      }))
+  });
+});
+
+app.get('/api/admin/full', requireAdmin, (req, res) => {
+  res.set(NO_STORE).json(db);
+});
+
+app.get('/api/admin/feedback', requireAdmin, (req, res) => {
+  res.set(NO_STORE).json({ feedback: (db.feedback || []).slice().reverse() });
+});
+
+app.get('/api/admin/trees/:code/wishes', requireAdmin, (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  res.set(NO_STORE).json({
+    tree: publicTree(t),
+    wishes: t.wishes.map(w => ({
+      id: w.id, from: w.anonymous ? 'Anonymous' : w.from, anonymous: !!w.anonymous,
+      public: !!w.public, ornament: w.ornament, message: w.message, createdAt: w.createdAt
+    }))
+  });
+});
+
+app.post('/api/admin/trees/:code/open', requireAdmin, (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  t.autoOpen = !t.autoOpen;
+  save();
+  res.json({ ok: true, autoOpen: t.autoOpen });
+});
+
+app.delete('/api/admin/trees/:code', requireAdmin, (req, res) => {
+  if (!db.trees[req.params.code]) return res.status(404).json({ error: 'Tree not found' });
+  delete db.trees[req.params.code];
+  save();
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/export', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+  res.set('Content-Type', 'application/json');
+  res.set('Content-Disposition', 'attachment; filename="deco-my-tree-backup.json"');
+  res.send(JSON.stringify(db, null, 2));
+});
+
+/* ------------------------------- tree page ------------------------------- */
+
+const SITE = process.env.SITE_URL || 'http://localhost:3000';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function pageHead(title, desc, url, bodyClass, bodyData) {
+  return `<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(url)}">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>`;
+}
+
+const FALLBACK_TREE = {
+  code: '', name: 'This tree', style: 'forest', topper: 'star', owner: 'Tree owner', note: '', wishCount: 0
+};
+
+function renderTreePage(tree, wishes, openNow) {
+  const url = `${SITE}/t/${tree.code}`;
+  const title = tree.code ? `${tree.name} — a tree by ${tree.owner} · Deco My Tree` : 'Tree not found · Deco My Tree';
+  const desc = tree.code
+    ? `${tree.wishCount} ${tree.wishCount === 1 ? 'wish is' : 'wishes are'} waiting on this tree. Open the link, hang an ornament with a wish, and everything opens on Dec 25.`
+    : 'This tree could not be found.';
+  return `${pageHead(title, desc, url)}
+<body class="tree-page" data-code="${esc(tree.code)}" data-known="${tree.code ? '1' : '0'}" data-name="${esc(tree.name)}" data-owner="${esc(tree.owner)}">
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+<main class="tree-main">
+  <section class="tree-hero">
+    <p class="eyebrow" id="treeEyebrow">${tree.code ? `A tree by ${esc(tree.owner)}` : 'Oops'}</p>
+    <h1 class="tree-title" id="treeTitle">${tree.code ? esc(tree.name) : 'This tree drifted away'}</h1>
+    <p class="tree-sub" id="treeSub">${tree.code
+      ? (openNow
+        ? `Wishes are <strong>open</strong> — tap any ornament to read it.`
+        : `Hang an ornament with a wish. Every wish on this tree stays sealed until <strong>Dec 25</strong>.`)
+      : 'The link may be mistyped, or the tree was never planted. Why not start your own?'}</p>
+    ${tree.note ? `<p class="tree-note" id="treeNote">“${esc(tree.note)}”</p>` : `<p class="tree-note" id="treeNote" hidden></p>`}
+  </section>
+  <section class="tree-stage">
+    <div class="counters">
+      <span class="pill" id="wishCount">${tree.wishCount} ${tree.wishCount === 1 ? 'wish' : 'wishes'}</span>
+      <span class="pill pill-muted" id="openPill">${openNow ? 'wishes open' : 'opens Dec 25'}</span>
+    </div>
+    <div class="view-toggle" id="viewToggle" hidden>
+      <button class="tab active" data-view="3d">3D tree</button>
+      <button class="tab" data-view="art">View ornaments</button>
+    </div>
+    <div class="tree-area" id="treeArea"></div>
+    <div class="tree-tools" id="treeTools" hidden>
+      <button class="btn btn-primary" id="hangBtn">Hang a wish</button>
+      <button class="btn btn-ghost" id="shareBtn">Copy link</button>
+      <button class="btn btn-ghost" id="giftBtn">Send a gift</button>
+      <button class="btn btn-ghost" id="favBtn" aria-pressed="false">☆ Save tree</button>
+      <button class="btn btn-ghost" id="redecorateBtn" hidden>Redecorate</button>
+    </div>
+  </section>
+  <section class="sealed-strip">
+    <h2>Wishes on this tree</h2>
+    <p class="muted" id="sealedHint">Sealed until Dec 25 — you can see who sent each one, not what it says.</p>
+    <ul class="sealed-list" id="sealedList"></ul>
+  </section>
+  ${tree.code ? '' : '<a class="btn btn-primary" href="/create">Create my tree</a>'}
+</main>
+<footer class="site-footer"></footer>
+<script>window.__TREE__ = ${JSON.stringify({ tree, wishes, open: !!openNow }).replace(/</g, '\\u003c')};</script>
+<script src="/js/tree-art.js"></script>
+<script src="/js/gl3d.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/tree-page.js"></script>
+</body>
+</html>`;
+}
+
+app.get('/t/:code', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) {
+    return res.status(404).send(renderTreePage({ ...FALLBACK_TREE }, []));
+  }
+  const tok = tokenOf(req);
+  const tree = publicTree(t);
+  tree.isOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
+  const open = treeGloballyOpen(t);
+  res.set(NO_STORE).send(renderTreePage(tree, t.wishes.map(w => publicWish(w, tok, t)), open));
+});
+
+// lightweight re-validation used after hanging a wish (keeps the tree fresh)
+app.get('/api/trees/:code/open-state', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  res.set(NO_STORE).json({ open: treeGloballyOpen(t), wishes: t.wishes.map(w => publicWish(w, tokenOf(req), t)) });
+});
+
+/* ---------------------------- santa reveal page ---------------------------- */
+
+app.get('/santa/s/:code', (req, res) => {
+  const s = (db.santa || {})[req.params.code];
+  const title = s ? 'Your Secret Santa match · Deco My Tree' : 'Secret Santa · Deco My Tree';
+  const desc = s ? 'Open your private link to see who you are gifting this year.' : 'This link has drifted away.';
+  res.status( s ? 200 : 404 ).set(NO_STORE).send(`${pageHead(title, desc, `${SITE}/santa/s/${req.params.code}`)}
+<body class="santa-reveal" data-santa="${esc(req.params.code)}" data-found="${s ? '1' : '0'}">
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> For your eyes only</p>
+    <h1>${s ? 'Your secret match' : 'This link has drifted away'}</h1>
+    <p>${s ? 'Keep it to yourself until the unwrapping is done.' : 'Ask the person who organised Secret Santa for a fresh link.'}</p>
+  </div>
+  <div class="panel">
+    <div class="santa-result" id="santaReveal">
+      ${s ? `<div class="hat">🎅</div>
+        <p class="muted small" style="margin:0">${esc(s.giver)}, you are gifting</p>
+        <div class="target">${esc(s.receiver)}</div>
+        <p class="muted small" style="margin:0 0 14px">A little hint: hang a wish on their tree, anonymously, before the 25th.</p>
+        <a class="btn btn-primary" href="/create">Make a tree for them</a>` :
+        '<div class="hat">🎄</div><p class="muted">Nothing here — try the Secret Santa page to run a fresh draw.</p>'}
+    </div>
+  </div>
+</main>
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script>DMChrome.mount({});</script>
+</body>
+</html>`);
+});
+
+/* -------------------------------- pages --------------------------------- */
+
+const pages = ['/', '/create', '/top', '/me', '/favorites', '/advent', '/wishlist', '/santa', '/gesture', '/feedback', '/gifts'];
+pages.forEach(p => app.get(p, (req, res) => res.sendFile(path.join(PUBLIC, 'index.html'))));
+
+// JSON-safe error handler: an unexpected failure returns a readable message
+// instead of an HTML stack trace (which used to look like a "broken tree").
+app.use((err, req, res, next) => {
+  console.error('route error:', req.method, req.path, '-', err && err.message);
+  if (res.headersSent) return next(err);
+  if (req.path.startsWith('/api/')) {
+    return res.status(500).json({ error: 'Something went wrong on our side. Try again in a moment.' });
+  }
+  res.status(500).send('<h1>Something went wrong</h1><p><a href="/">Back to the tree</a></p>');
+});
+
+// Unknown URLs: send people (and crawlers) to the real home page instead of a
+// 404 HTML that looks like the app but with no data.
+app.use((req, res) => {
+  if (req.method === 'GET' && !req.path.includes('.')) return res.redirect(302, '/');
+  res.status(404).sendFile(path.join(PUBLIC, 'index.html'));
+});
+
+/* ------------------------------ migration -------------------------------- */
+// Make every record safe, even data written by older versions of the app.
+function migrate(dbIn) {
+  if (!dbIn.trees) dbIn.trees = {};
+  let fixed = 0;
+  Object.values(dbIn.trees).forEach(t => {
+    if (typeof t.ownerToken !== 'string' || !t.ownerToken) { t.ownerToken = ''; fixed++; }
+    if (!Array.isArray(t.wishes)) { t.wishes = []; fixed++; }
+    t.wishes.forEach(w => {
+      if (typeof w.senderToken !== 'string') { w.senderToken = ''; fixed++; }
+      if (typeof w.public !== 'boolean') { w.public = false; fixed++; }
+      if (typeof w.anonymous !== 'boolean') { w.anonymous = false; fixed++; }
+    });
+    if (!t.style) t.style = 'forest';
+    if (!t.topper) t.topper = 'star';
+  });
+  if (fixed) console.log(`migration: repaired ${fixed} field(s) in stored data`);
+  return dbIn;
+}
+
+/* --------------------------------- boot ---------------------------------- */
+// On a plain server the database is loaded once, then `app` starts listening.
+// On Netlify this same file is imported by a function instead (see netlify/functions/api.js):
+// the function awaits ensureReady() per request, so a cold start loads the
+// trees exactly once and warm invocations skip straight through.
+let readyPromise = null;
+
+async function ensureReady() {
+  if (readyPromise) return readyPromise;
+  readyPromise = (async () => {
+    if (USE_KV) {
+      db = migrate(await loadFromKV());
+      console.log('storage: Upstash Redis (' + (db.trees ? Object.keys(db.trees).length : 0) + ' trees loaded)');
+    } else {
+      try {
+        db = migrate(JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
+        console.log('storage: local data/db.json');
+      } catch (e) {
+        db = migrate({ trees: {} });
+        console.log('storage: local data/db.json (new)');
+      }
+    }
+    return db;
+  })();
+  return readyPromise;
+}
+
+function startListening() {
+  ensureReady().then(() => {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Deco My Tree on http://0.0.0.0:${PORT} · opening ${FORCE_OPEN ? 'NOW (preview mode)' : OPEN_DAY + ' Dec'}`);
+    });
+  });
+}
+
+// Only listen when executed directly (`node server.js`); stay silent when required.
+if (require.main === module) startListening();
+
+module.exports = { app, ensureReady, flushSaves };

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback · Deco My Tree</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main feedback-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Tell us everything</p>
+    <h1>Feedback</h1>
+    <p>Ideas, bugs, a wish that made you smile — it all lands in the same inbox. Made with ♥ by Arnav Malhotra.</p>
+  </div>
+  <section class="panel" id="feedbackPanel">
+    <form id="feedbackForm" autocomplete="off">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px" id="kindChips">
+        <button type="button" class="tab active" data-kind="Idea">Idea</button>
+        <button type="button" class="tab" data-kind="Bug">Bug</button>
+        <button type="button" class="tab" data-kind="Love">Love</button>
+      </div>
+      <label class="field"><span class="label">Your name <span class="muted">(optional)</span></span>
+        <input type="text" id="fbName" maxlength="30" placeholder="e.g. Riya"></label>
+      <label class="field"><span class="label">Email <span class="muted">(optional, only for replies)</span></span>
+        <input type="email" id="fbEmail" maxlength="80" placeholder="you@example.com"></label>
+      <label class="field"><span class="label">Message</span>
+        <textarea id="fbMessage" maxlength="1200" placeholder="What’s on your mind?" style="min-height:140px"></textarea>
+        <span class="counter"><span>Be as honest as you like</span><span id="fbCount">0/1200</span></span></label>
+      <button class="btn btn-primary btn-wide" type="submit">Send feedback</button>
+    </form>
+  </section>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/feedback.js"></script>
+</body>
+</html>

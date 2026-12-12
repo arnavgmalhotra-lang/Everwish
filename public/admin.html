@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · Deco My Tree</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Owner only</p>
+    <h1>Admin</h1>
+    <p>Everything happening on your tree site — kept behind your <code>ADMIN_TOKEN</code>.</p>
+  </div>
+
+  <section class="panel" id="gate">
+    <h2>Unlock</h2>
+    <p class="muted small">Paste the <code>ADMIN_TOKEN</code> you set in your hosting environment variables.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="admToken" type="text" placeholder="Admin token" style="flex:1;min-width:200px;border-radius:12px;border:1px solid var(--line-strong);padding:12px 14px;font:inherit;color:var(--ink);background:var(--surface-2)" autocomplete="off">
+      <button class="btn btn-primary" id="admGo">Unlock</button>
+    </div>
+    <p class="small muted" style="margin:10px 0 0">The token is remembered on this device only.</p>
+  </section>
+
+  <div id="admBody" hidden>
+    <div class="stat-strip" id="admStats" style="margin-bottom:16px"></div>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">Trees</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="chip-btn" id="admExport">⬇ Export backup</button>
+          <button class="chip-btn" id="admRefresh">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="mini-list" id="admTrees" style="margin-top:14px"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Feedback</h2>
+      <div class="mini-list" id="admFeedback"><p class="muted small">Loading…</p></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

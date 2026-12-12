@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My trees · Deco My Tree</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Your corner</p>
+    <h1>My trees &amp; account</h1>
+    <p>Everything here lives on this device — no passwords, no sign-ups.</p>
+  </div>
+
+  <div class="two-col">
+    <section class="panel">
+      <h2 style="margin-bottom:10px">My trees</h2>
+      <div class="mini-list" id="myTrees"><p class="muted small">No trees on this device yet.</p></div>
+      <a class="btn btn-primary btn-wide" href="/create" style="margin-top:14px">Create my tree</a>
+    </section>
+
+    <section class="panel" id="accountPanel">
+      <h2 style="margin-bottom:10px">My account</h2>
+      <div class="avatar-row">
+        <div class="avatar" id="avatarPreview">🎅</div>
+        <div style="flex:1;min-width:180px">
+          <label class="field" style="margin:0 0 8px">
+            <span class="label">Display name</span>
+            <input type="text" id="displayName" maxlength="24" placeholder="e.g. Arnav" autocomplete="off">
+          </label>
+          <button class="btn btn-ghost btn-sm" id="saveName">Save name</button>
+        </div>
+      </div>
+      <p class="label" style="margin:16px 0 4px">Avatar</p>
+      <div class="avatar-picks" id="avatarPicks"></div>
+      <p class="small muted" style="margin-top:14px">Your name appears on trees you create and on wishes you hang (unless you hide it).</p>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/me.js"></script>
+</body>
+</html>

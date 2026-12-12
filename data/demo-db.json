@@ -1,0 +1,811 @@
+{
+  "trees": {
+    "PnZfCAdgdd": {
+      "code": "PnZfCAdgdd",
+      "name": "Alex's Cozy Corner",
+      "style": "ice",
+      "topper": "northstar",
+      "owner": "Alex",
+      "note": "Hungry for your wishes",
+      "createdAt": 1797012196311,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "3jwOVU",
+          "from": "Sam",
+          "anonymous": false,
+          "ornament": "santa",
+          "message": "You made this year so much lighter. Wishing you a holiday full of good company and little joys.",
+          "createdAt": 1797012196341,
+          "senderToken": "friend1",
+          "public": false
+        },
+        {
+          "id": "X659zu",
+          "from": "",
+          "anonymous": true,
+          "ornament": "cocoa",
+          "message": "Secret wish from a shy friend",
+          "createdAt": 1797012196349,
+          "senderToken": "friend2",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "eV0unNu0aP": {
+      "code": "eV0unNu0aP",
+      "name": "The North Pole Club",
+      "style": "forest",
+      "topper": "star",
+      "owner": "Santa",
+      "note": "All the elves hang out here.",
+      "createdAt": 1797012394119,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "eIGxxI",
+          "from": "Jo",
+          "anonymous": false,
+          "ornament": "pinecone",
+          "message": "May your tree never run out of lights.",
+          "createdAt": 1797012394123,
+          "senderToken": "seed-eV0unNu0aP-0",
+          "public": false
+        },
+        {
+          "id": "X4tCyc",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "holly",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394124,
+          "senderToken": "seed-eV0unNu0aP-1",
+          "public": true
+        },
+        {
+          "id": "EV7iGj",
+          "from": "Sam",
+          "anonymous": false,
+          "ornament": "penguin",
+          "message": "For the person who always shows up.",
+          "createdAt": 1797012394125,
+          "senderToken": "seed-eV0unNu0aP-2",
+          "public": false
+        },
+        {
+          "id": "GLGjdl",
+          "from": "Zoe",
+          "anonymous": false,
+          "ornament": "bauble-red",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394126,
+          "senderToken": "seed-eV0unNu0aP-3",
+          "public": true
+        },
+        {
+          "id": "4_KEvE",
+          "from": "Ted",
+          "anonymous": false,
+          "ornament": "horse",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394127,
+          "senderToken": "seed-eV0unNu0aP-4",
+          "public": false
+        },
+        {
+          "id": "McDLwd",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "bauble-blue",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394128,
+          "senderToken": "seed-eV0unNu0aP-5",
+          "public": false
+        },
+        {
+          "id": "USZAfP",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "bauble-red",
+          "message": "You made this year so much lighter.",
+          "createdAt": 1797012394129,
+          "senderToken": "seed-eV0unNu0aP-6",
+          "public": true
+        },
+        {
+          "id": "TjM3-p",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "mittens",
+          "message": "You made this year so much lighter.",
+          "createdAt": 1797012394130,
+          "senderToken": "seed-eV0unNu0aP-7",
+          "public": false
+        },
+        {
+          "id": "2rLB02",
+          "from": "Ravi",
+          "anonymous": false,
+          "ornament": "candy-cane",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394132,
+          "senderToken": "seed-eV0unNu0aP-8",
+          "public": false
+        },
+        {
+          "id": "qDV3h6",
+          "from": "Tom",
+          "anonymous": false,
+          "ornament": "gift",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394133,
+          "senderToken": "seed-eV0unNu0aP-9",
+          "public": false
+        },
+        {
+          "id": "XTsMqH",
+          "from": "",
+          "anonymous": true,
+          "ornament": "holly",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394134,
+          "senderToken": "seed-eV0unNu0aP-10",
+          "public": false
+        },
+        {
+          "id": "DeLTCx",
+          "from": "",
+          "anonymous": true,
+          "ornament": "envelope",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394135,
+          "senderToken": "seed-eV0unNu0aP-11",
+          "public": true
+        },
+        {
+          "id": "HV5V_t",
+          "from": "Ted",
+          "anonymous": false,
+          "ornament": "snowman",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394136,
+          "senderToken": "seed-eV0unNu0aP-12",
+          "public": false
+        },
+        {
+          "id": "mzY1TQ",
+          "from": "",
+          "anonymous": true,
+          "ornament": "bow",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394137,
+          "senderToken": "seed-eV0unNu0aP-13",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "PkAnugmMBH": {
+      "code": "PkAnugmMBH",
+      "name": "Kouz's Winter Den",
+      "style": "snow",
+      "topper": "bell",
+      "owner": "Kouz",
+      "note": "Cozy season starts now.",
+      "createdAt": 1797012394138,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "IG3xN_",
+          "from": "Lena",
+          "anonymous": false,
+          "ornament": "pinecone",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394140,
+          "senderToken": "seed-PkAnugmMBH-0",
+          "public": false
+        },
+        {
+          "id": "uPBki1",
+          "from": "",
+          "anonymous": true,
+          "ornament": "santa",
+          "message": "For the person who always shows up.",
+          "createdAt": 1797012394141,
+          "senderToken": "seed-PkAnugmMBH-1",
+          "public": false
+        },
+        {
+          "id": "9w3kpc",
+          "from": "",
+          "anonymous": true,
+          "ornament": "candy-cane",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394141,
+          "senderToken": "seed-PkAnugmMBH-2",
+          "public": false
+        },
+        {
+          "id": "9ZojrH",
+          "from": "Priya",
+          "anonymous": false,
+          "ornament": "bauble-blue",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394143,
+          "senderToken": "seed-PkAnugmMBH-3",
+          "public": false
+        },
+        {
+          "id": "XVZGLO",
+          "from": "Arjun",
+          "anonymous": false,
+          "ornament": "bauble-red",
+          "message": "Sending warmth from very far away.",
+          "createdAt": 1797012394144,
+          "senderToken": "seed-PkAnugmMBH-4",
+          "public": false
+        },
+        {
+          "id": "gEZWYc",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "cocoa",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394145,
+          "senderToken": "seed-PkAnugmMBH-5",
+          "public": false
+        },
+        {
+          "id": "nBw4-4",
+          "from": "Lena",
+          "anonymous": false,
+          "ornament": "reindeer",
+          "message": "Sending warmth from very far away.",
+          "createdAt": 1797012394146,
+          "senderToken": "seed-PkAnugmMBH-6",
+          "public": true
+        },
+        {
+          "id": "aHWKAy",
+          "from": "Kai",
+          "anonymous": false,
+          "ornament": "pinecone",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394147,
+          "senderToken": "seed-PkAnugmMBH-7",
+          "public": false
+        },
+        {
+          "id": "MbMmOt",
+          "from": "Sam",
+          "anonymous": false,
+          "ornament": "bauble-red",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394148,
+          "senderToken": "seed-PkAnugmMBH-8",
+          "public": false
+        },
+        {
+          "id": "OmODFt",
+          "from": "Jo",
+          "anonymous": false,
+          "ornament": "bauble-blue",
+          "message": "Sending warmth from very far away.",
+          "createdAt": 1797012394149,
+          "senderToken": "seed-PkAnugmMBH-9",
+          "public": false
+        },
+        {
+          "id": "dUC8jn",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "cocoa",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394149,
+          "senderToken": "seed-PkAnugmMBH-10",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "9iStYI-P7_": {
+      "code": "9iStYI-P7_",
+      "name": "Studio Christmas",
+      "style": "rose",
+      "topper": "bow",
+      "owner": "Meera",
+      "note": "For the team that shipped all year.",
+      "createdAt": 1797012394150,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "HLwLHT",
+          "from": "",
+          "anonymous": true,
+          "ornament": "reindeer",
+          "message": "You made this year so much lighter.",
+          "createdAt": 1797012394151,
+          "senderToken": "seed-9iStYI-P7_-0",
+          "public": false
+        },
+        {
+          "id": "ekcM_i",
+          "from": "",
+          "anonymous": true,
+          "ornament": "bauble-red",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394152,
+          "senderToken": "seed-9iStYI-P7_-1",
+          "public": true
+        },
+        {
+          "id": "D2r4R5",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "envelope",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394153,
+          "senderToken": "seed-9iStYI-P7_-2",
+          "public": true
+        },
+        {
+          "id": "zJo9rU",
+          "from": "Jo",
+          "anonymous": false,
+          "ornament": "mittens",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394154,
+          "senderToken": "seed-9iStYI-P7_-3",
+          "public": false
+        },
+        {
+          "id": "MD04aT",
+          "from": "Jo",
+          "anonymous": false,
+          "ornament": "house",
+          "message": "You made this year so much lighter.",
+          "createdAt": 1797012394155,
+          "senderToken": "seed-9iStYI-P7_-4",
+          "public": true
+        },
+        {
+          "id": "El3OFo",
+          "from": "",
+          "anonymous": true,
+          "ornament": "penguin",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394156,
+          "senderToken": "seed-9iStYI-P7_-5",
+          "public": false
+        },
+        {
+          "id": "J6o_7r",
+          "from": "",
+          "anonymous": true,
+          "ornament": "snowflake",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394156,
+          "senderToken": "seed-9iStYI-P7_-6",
+          "public": false
+        },
+        {
+          "id": "vBoa4f",
+          "from": "Zoe",
+          "anonymous": false,
+          "ornament": "bow",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394157,
+          "senderToken": "seed-9iStYI-P7_-7",
+          "public": true
+        },
+        {
+          "id": "YLxqvN",
+          "from": "Jo",
+          "anonymous": false,
+          "ornament": "candy-cane",
+          "message": "May your tree never run out of lights.",
+          "createdAt": 1797012394158,
+          "senderToken": "seed-9iStYI-P7_-8",
+          "public": true
+        }
+      ],
+      "ownerToken": ""
+    },
+    "SaKy2TCZPL": {
+      "code": "SaKy2TCZPL",
+      "name": "Midnight Wishes",
+      "style": "midnight",
+      "topper": "northstar",
+      "owner": "Rae",
+      "note": "Only stars and secrets allowed.",
+      "createdAt": 1797012394159,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "RUMqRl",
+          "from": "Priya",
+          "anonymous": false,
+          "ornament": "snowman",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394159,
+          "senderToken": "seed-SaKy2TCZPL-0",
+          "public": false
+        },
+        {
+          "id": "kME22h",
+          "from": "",
+          "anonymous": true,
+          "ornament": "candy-cane",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394160,
+          "senderToken": "seed-SaKy2TCZPL-1",
+          "public": true
+        },
+        {
+          "id": "pRFsN2",
+          "from": "Ted",
+          "anonymous": false,
+          "ornament": "cocoa",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394161,
+          "senderToken": "seed-SaKy2TCZPL-2",
+          "public": false
+        },
+        {
+          "id": "WGBB0d",
+          "from": "Kai",
+          "anonymous": false,
+          "ornament": "mittens",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394162,
+          "senderToken": "seed-SaKy2TCZPL-3",
+          "public": false
+        },
+        {
+          "id": "aigkzR",
+          "from": "Lena",
+          "anonymous": false,
+          "ornament": "reindeer",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394162,
+          "senderToken": "seed-SaKy2TCZPL-4",
+          "public": false
+        },
+        {
+          "id": "oXRBOM",
+          "from": "",
+          "anonymous": true,
+          "ornament": "snowman",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394163,
+          "senderToken": "seed-SaKy2TCZPL-5",
+          "public": false
+        },
+        {
+          "id": "O4GuSe",
+          "from": "Priya",
+          "anonymous": false,
+          "ornament": "mittens",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394164,
+          "senderToken": "seed-SaKy2TCZPL-6",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "EVw8AgQOY2": {
+      "code": "EVw8AgQOY2",
+      "name": "Golden Hour Tree",
+      "style": "gold",
+      "topper": "crown",
+      "owner": "Dev",
+      "note": "Because you're extra. Love, everyone.",
+      "createdAt": 1797012394165,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "3hxf3M",
+          "from": "",
+          "anonymous": true,
+          "ornament": "penguin",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394166,
+          "senderToken": "seed-EVw8AgQOY2-0",
+          "public": true
+        },
+        {
+          "id": "fQPixP",
+          "from": "Zoe",
+          "anonymous": false,
+          "ornament": "bauble-red",
+          "message": "For the person who always shows up.",
+          "createdAt": 1797012394168,
+          "senderToken": "seed-EVw8AgQOY2-1",
+          "public": false
+        },
+        {
+          "id": "cWX3rT",
+          "from": "",
+          "anonymous": true,
+          "ornament": "stocking",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394169,
+          "senderToken": "seed-EVw8AgQOY2-2",
+          "public": false
+        },
+        {
+          "id": "LGN2iM",
+          "from": "",
+          "anonymous": true,
+          "ornament": "candy-cane",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394170,
+          "senderToken": "seed-EVw8AgQOY2-3",
+          "public": false
+        },
+        {
+          "id": "KBiOuv",
+          "from": "Noor",
+          "anonymous": false,
+          "ornament": "penguin",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394170,
+          "senderToken": "seed-EVw8AgQOY2-4",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "be3Zl5jPmm": {
+      "code": "be3Zl5jPmm",
+      "name": "Candy Lane",
+      "style": "candy",
+      "topper": "star",
+      "owner": "Ana",
+      "note": "Sweet things only.",
+      "createdAt": 1797012394171,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "NfXyEw",
+          "from": "Jo",
+          "anonymous": false,
+          "ornament": "bauble-blue",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394172,
+          "senderToken": "seed-be3Zl5jPmm-0",
+          "public": false
+        },
+        {
+          "id": "ClHBjv",
+          "from": "Tom",
+          "anonymous": false,
+          "ornament": "candy-cane",
+          "message": "Sending warmth from very far away.",
+          "createdAt": 1797012394173,
+          "senderToken": "seed-be3Zl5jPmm-1",
+          "public": false
+        },
+        {
+          "id": "17CHYJ",
+          "from": "Tom",
+          "anonymous": false,
+          "ornament": "bauble-red",
+          "message": "You are my favourite person to waste an evening with.",
+          "createdAt": 1797012394173,
+          "senderToken": "seed-be3Zl5jPmm-2",
+          "public": false
+        },
+        {
+          "id": "aLzfTH",
+          "from": "",
+          "anonymous": true,
+          "ornament": "house",
+          "message": "Sending warmth from very far away.",
+          "createdAt": 1797012394174,
+          "senderToken": "seed-be3Zl5jPmm-3",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "WhY-EKkyzs": {
+      "code": "WhY-EKkyzs",
+      "name": "Grandma's Fireplace",
+      "style": "noel",
+      "topper": "bell",
+      "owner": "Nani",
+      "note": "Bring your wishes and your appetite.",
+      "createdAt": 1797012394175,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "qzGb_R",
+          "from": "Priya",
+          "anonymous": false,
+          "ornament": "bauble-blue",
+          "message": "Thank you for the laughs and the late-night calls.",
+          "createdAt": 1797012394176,
+          "senderToken": "seed-WhY-EKkyzs-0",
+          "public": false
+        },
+        {
+          "id": "ASkjIQ",
+          "from": "Sam",
+          "anonymous": false,
+          "ornament": "bow",
+          "message": "Sending warmth from very far away.",
+          "createdAt": 1797012394176,
+          "senderToken": "seed-WhY-EKkyzs-1",
+          "public": false
+        },
+        {
+          "id": "4gA6Hx",
+          "from": "",
+          "anonymous": true,
+          "ornament": "bauble-blue",
+          "message": "Wishing you a holiday full of good company.",
+          "createdAt": 1797012394177,
+          "senderToken": "seed-WhY-EKkyzs-2",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "Z6lusJaSdu": {
+      "code": "Z6lusJaSdu",
+      "name": "Frosty's Corner",
+      "style": "ice",
+      "topper": "snowflake",
+      "owner": "Ishaan",
+      "note": "Chai and cinnamon rolls on the 25th.",
+      "createdAt": 1797012394178,
+      "openDate": "2026-12-25",
+      "wishes": [
+        {
+          "id": "Sylb-k",
+          "from": "Sam",
+          "anonymous": false,
+          "ornament": "pinecone",
+          "message": "May next year be kinder to all of us.",
+          "createdAt": 1797012394179,
+          "senderToken": "seed-Z6lusJaSdu-0",
+          "public": false
+        },
+        {
+          "id": "U1WlT9",
+          "from": "",
+          "anonymous": true,
+          "ornament": "house",
+          "message": "You made this year so much lighter.",
+          "createdAt": 1797012394179,
+          "senderToken": "seed-Z6lusJaSdu-1",
+          "public": false
+        }
+      ],
+      "ownerToken": ""
+    },
+    "2OE05omc6l": {
+      "code": "2OE05omc6l",
+      "name": "Snow Day Society",
+      "style": "forest",
+      "topper": "star",
+      "owner": "Ira",
+      "note": "wfewef",
+      "createdAt": 1797012551209,
+      "openDate": "2026-12-25",
+      "wishes": [],
+      "ownerToken": ""
+    }
+  },
+  "santa": {
+    "0x_3lpWDFX": {
+      "giver": "Riya",
+      "receiver": "Arnav",
+      "createdAt": 1797012929904
+    },
+    "HpYrOY2F8M": {
+      "giver": "Riya",
+      "receiver": "Meera",
+      "createdAt": 1797013136886
+    },
+    "aAXiWzHzrF": {
+      "giver": "Arnav",
+      "receiver": "Dev",
+      "createdAt": 1797013136900
+    },
+    "iRXOYjd2v2": {
+      "giver": "Meera",
+      "receiver": "Riya",
+      "createdAt": 1797013136907
+    },
+    "souCcom1lG": {
+      "giver": "Dev",
+      "receiver": "Arnav",
+      "createdAt": 1797013136911
+    }
+  },
+  "wishlists": {
+    "G9o-QYO7F_": {
+      "code": "G9o-QYO7F_",
+      "owner": "Riya",
+      "items": [
+        {
+          "name": "A cosy scarf",
+          "note": "the soft one",
+          "price": "\u20b9900",
+          "claimed": true
+        },
+        {
+          "name": "Bake a cake together",
+          "note": "",
+          "price": "",
+          "claimed": false
+        }
+      ],
+      "createdAt": 1797012929967
+    },
+    "ONPPpOT2LB": {
+      "code": "ONPPpOT2LB",
+      "owner": "Riya",
+      "items": [
+        {
+          "name": "A cosy scarf",
+          "note": "",
+          "price": "",
+          "claimed": true
+        },
+        {
+          "name": "Bake a cake together",
+          "note": "",
+          "price": "",
+          "claimed": false
+        }
+      ],
+      "createdAt": 1797013146832
+    }
+  },
+  "gifts": {
+    "bnavzJU6en": {
+      "to": "Riya",
+      "from": "Arnav",
+      "note": "For the best chai evenings.",
+      "gift": "cocoa",
+      "createdAt": 1797012930023
+    },
+    "-WQfWvKynU": {
+      "to": "Riya",
+      "from": "Arnav",
+      "note": "For the best chai evenings of the year.",
+      "gift": "cocoa",
+      "createdAt": 1797013151199
+    },
+    "udp3-hNUAP": {
+      "to": "Riya",
+      "from": "Arnav",
+      "note": "For the best chai evenings of the year.",
+      "gift": "cocoa",
+      "createdAt": 1797013174601
+    }
+  },
+  "feedback": [
+    {
+      "id": "Jpr7Az",
+      "name": "Test",
+      "email": "",
+      "kind": "Love",
+      "message": "Love the 3D tree!",
+      "createdAt": 1797012930067
+    },
+    {
+      "id": "B4gaQs",
+      "name": "",
+      "email": "",
+      "kind": "Idea",
+      "message": "The 3D tree is lovely. Small idea: make the star glitter.",
+      "createdAt": 1797013210826
+    }
+  ]
+}

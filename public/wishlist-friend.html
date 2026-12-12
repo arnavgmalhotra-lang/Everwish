@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Christmas wish list · Deco My Tree</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Someone’s list</p>
+    <h1 id="listTitle">A wish list</h1>
+    <p id="listSub">Claim anything you’d like to bring on the 25th. Claims are quiet — no one gets an email.</p>
+  </div>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <h2 style="margin:0" id="listOwner">Wishes</h2>
+      <span class="pill" id="friendClaimCount">0 of 0 claimed</span>
+    </div>
+    <div class="wish-items" id="friendItems">
+      <p class="muted">Loading the list…</p>
+    </div>
+    <div style="text-align:center;margin-top:20px">
+      <a class="btn btn-ghost" href="/create">Or make a Christmas tree for them</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/wishlist-friend.js"></script>
+</body>
+</html>

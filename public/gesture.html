@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Gesture Christmas Tree · Deco My Tree</title>
+<meta name="description" content="A 3D tree that follows your hand. Wave in front of the camera to hang the next ornament — everything stays on your device.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Hands-on decorating</p>
+    <h1>AI Gesture Christmas Tree</h1>
+    <p>Swipe your hand next to your camera and the tree answers. Wave left or right to spin it, pinch to hang the next ornament. No camera? Use the buttons — the tree works either way.</p>
+  </div>
+
+  <div class="gesture-wrap">
+    <div class="gesture-stage" id="gestureStage">
+      <canvas id="gestureCanvas" aria-label="3D Christmas tree you can decorate"></canvas>
+      <video id="camVideo" class="cam" autoplay playsinline muted hidden></video>
+      <span class="gesture-badge"><span class="dot-live"></span> <span id="gestureStatus">Demo mode — hand gestures on</span></span>
+    </div>
+
+    <div>
+      <section class="panel">
+        <h2 style="margin-bottom:4px">Controls</h2>
+        <p class="muted small">Everything happens right here in your browser.</p>
+        <button class="btn btn-primary btn-wide" id="startCam"><span data-icon="hand"></span> Enable camera gestures</button>
+        <button class="btn btn-ghost btn-wide" id="hangNext" style="margin-top:8px">Hang the next ornament</button>
+        <button class="btn btn-ghost btn-wide" id="shakeTree" style="margin-top:8px">Give it a shake</button>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <span class="pill" id="ornCount">0 ornaments</span>
+          <span class="pill pill-accent" id="gestureHint">👋 swipe = spin</span>
+        </div>
+      </section>
+      <div class="note-strip" style="margin-top:12px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+        <span>Camera frames never leave your device. If your browser refuses the camera, the tree still works with the buttons and with mouse drags.</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/gl3d.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/gesture.js"></script>
+</body>
+</html>

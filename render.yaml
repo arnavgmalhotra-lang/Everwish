@@ -1,0 +1,22 @@
+# Free deployment on https://render.com  (Node web service — no credit card)
+services:
+  - type: web
+    name: deco-my-tree
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: SITE_URL
+        sync: false          # set to https://YOUR-APP.onrender.com after first deploy
+      # --- free persistent storage (Upstash Redis) — see DEPLOY.md ---
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      # --- admin console at /admin (leave empty and /admin returns 404) ---
+      - key: ADMIN_TOKEN
+        generateValue: true  # Render invents a secret; read it in Dashboard → Environment

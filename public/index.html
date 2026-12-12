@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deco My Tree · Make a Christmas tree friends decorate with wishes</title>
+<meta name="description" content="Create a free Christmas tree, share one link, and let friends hang ornaments with wishes for you. Every wish stays sealed until Dec 25. Made with love by Arnav Malhotra.">
+<meta property="og:title" content="Deco My Tree · Make a Christmas tree friends decorate with wishes">
+<meta property="og:description" content="Create a free Christmas tree, share one link, and let friends hang ornaments with wishes for you. Sealed until Dec 25.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>
+  try { var t = localStorage.getItem('deco:theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+</head>
+<body class="home">
+<div class="snow-layer" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark"></span><span>Deco My Tree</span></a>
+  <nav class="topnav"></nav>
+</header>
+
+<main>
+  <!-- hero -->
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span aria-hidden="true">✦</span> A little Christmas magic</p>
+      <h1>Decorate your tree<br><span class="grad-text">with friends.</span></h1>
+      <p class="hero-sub">Create a free Christmas tree, share one link, and let friends hang ornaments with wishes for you. Every message stays sealed until <b>Dec 25</b>.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/create">Create my tree <span data-icon="arrow"></span></a>
+        <a class="btn btn-ghost" href="/santa"><span data-icon="dice"></span> Start Secret Santa</a>
+      </div>
+      <form class="code-form" id="codeForm" novalidate>
+        <input id="codeInput" type="text" placeholder="Enter a tree code" aria-label="Tree code" autocomplete="off" spellcheck="false">
+        <button class="btn btn-ghost btn-sm" type="submit">Open</button>
+      </form>
+      <div class="hero-micro">
+        <span class="pill"><span data-icon="gift"></span> Free to use</span>
+        <span class="pill"><span data-icon="phone"></span> No app needed</span>
+        <span class="pill pill-accent"><span data-icon="lock"></span> Wishes open Dec 25</span>
+      </div>
+    </div>
+
+    <div class="stage-3d" id="heroStage">
+      <canvas id="heroCanvas" aria-label="Interactive 3D Christmas tree — drag to rotate"></canvas>
+      <div class="hero-badge"><span data-icon="sparkle"></span> <b id="heroWishes">3</b>&nbsp;wishes today</div>
+      <div class="hint">Drag to spin · scroll to zoom</div>
+    </div>
+  </section>
+
+  <!-- what is it -->
+  <section class="section section-band" id="what">
+    <div class="section-inner">
+      <div class="section-head center">
+        <h2>What is Deco My Tree?</h2>
+        <p>Deco My Tree is a free online Christmas tree that your friends decorate for you. You plant a tree, share its link, and everyone who visits can hang an ornament carrying a personal wish.</p>
+        <p>Wishes stay sealed until Dec 25, so your tree fills up with little surprises all season long. There’s nothing to install: it works in any browser on your phone, tablet or computer.</p>
+      </div>
+      <div class="stat-strip">
+        <div class="stat"><b>8</b><span>tree styles</span></div>
+        <div class="stat"><b>6</b><span>tree toppers</span></div>
+        <div class="stat"><b>20</b><span>ornaments</span></div>
+        <div class="stat"><b>3D</b><span>live tree</span></div>
+        <div class="stat"><b>Free</b><span>to use</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- how it works -->
+  <section class="section" id="how">
+    <div class="section-inner">
+      <div class="section-head">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> Three little steps</p>
+        <h2>Decorate your tree in 3 steps</h2>
+        <p>Deco My Tree turns one link into a Christmas tree full of messages. Make it, share it, and let your friends do the decorating.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">1</span>
+          <h3>Make your tree</h3>
+          <p class="muted">Name your tree, then pick from 8 Christmas tree styles and 6 toppers. You can change the look any time this season.</p>
+          <div id="stepTree" style="margin-top:14px;display:grid;place-items:center"></div>
+        </div>
+        <div class="step">
+          <span class="step-num">2</span>
+          <h3>Share with friends</h3>
+          <p class="muted">Copy your link or share it straight to WhatsApp, Telegram or X. Anyone with the link can visit.</p>
+          <div class="share-chip"><span data-icon="link"></span> <span id="sampleLink">decomytree.net/t/k7Qm2x</span></div>
+        </div>
+        <div class="step">
+          <span class="step-num">3</span>
+          <h3>Friends leave their wishes</h3>
+          <p class="muted">Friends choose one of 20 ornaments, write a wish and hang it on your tree. Every message opens on Dec 25.</p>
+          <div id="stepOrns" style="display:flex;gap:6px;margin-top:16px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- features -->
+  <section class="section section-band" id="features">
+    <div class="section-inner">
+      <div class="section-head">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> Why it feels good</p>
+        <h2>Why friends love Deco My Tree</h2>
+        <p>Everything you need to collect Christmas wishes in one place, without the hassle.</p>
+      </div>
+      <div class="card-grid">
+        <div class="card"><div class="icon" data-icon="cube"></div><h3>A tree in 3D</h3><p>Spin it, tilt it, zoom it. Your tree is real 3D geometry — new ornaments appear right where you left them.</p></div>
+        <div class="card"><div class="icon" data-icon="hourglass"></div><h3>A sealed surprise</h3><p>Wishes stay locked until opening day, so you read them all at once, like unwrapping presents.</p></div>
+        <div class="card"><div class="icon" data-icon="palette"></div><h3>Hand-drawn ornaments</h3><p>Bells, baubles, reindeer, cocoa, a rocking horse and more. Each friend picks the ornament that fits their wish.</p></div>
+        <div class="card"><div class="icon" data-icon="pages"></div><h3>Room for everyone</h3><p>When the branches fill up, your tree grows another page of 12 ornaments, so no friend is left out.</p></div>
+        <div class="card"><div class="icon" data-icon="moon"></div><h3>Day or night</h3><p>A winter-night theme for cosy evenings, a frosted daylight theme for bright mornings — one tap switches.</p></div>
+        <div class="card"><div class="icon" data-icon="share"></div><h3>Share anywhere</h3><p>Post your link in group chats, stories or messages. Every share brings more ornaments to your tree.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- more christmas fun -->
+  <section class="section" id="fun">
+    <div class="section-inner">
+      <div class="section-head">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> More Christmas fun</p>
+        <h2>Everything else under the tree</h2>
+        <p>Small tools for the whole season — open a door a day, write your wish list, draw names, or wave at the tree.</p>
+      </div>
+      <div class="card-grid">
+        <a class="card link-card" href="/advent"><em class="emoji-badge">📅</em><div class="icon" data-icon="calendar"></div><h3>Advent Calendar</h3><p>One little kindness a day until Christmas. Open today’s door and make it yours.</p><span class="go">Open the calendar <span data-icon="arrow"></span></span></a>
+        <a class="card link-card" href="/wishlist"><em class="emoji-badge">📝</em><div class="icon" data-icon="list"></div><h3>Christmas Wish List</h3><p>Write what your heart wants, share one link, and let friends claim a gift.</p><span class="go">Write your list <span data-icon="arrow"></span></span></a>
+        <a class="card link-card" href="/santa"><em class="emoji-badge">🎲</em><div class="icon" data-icon="dice"></div><h3>Secret Santa</h3><p>Add your group, draw names fairly, and everyone only sees who they’re gifting.</p><span class="go">Draw names <span data-icon="arrow"></span></span></a>
+        <a class="card link-card" href="/gesture"><em class="emoji-badge">✋</em><div class="icon" data-icon="hand"></div><h3>AI Gesture Tree</h3><p>A tree that follows your hand — wave in front of your camera to hang the next ornament.</p><span class="go">Wave at the tree <span data-icon="arrow"></span></span></a>
+        <a class="card link-card" href="/gifts"><em class="emoji-badge">🎁</em><div class="icon" data-icon="gift"></div><h3>Send a gift</h3><p>Choose a little gift, wrap it, and send a link friends unwrap on screen.</p><span class="go">Send a gift <span data-icon="arrow"></span></span></a>
+        <a class="card link-card" href="/top"><em class="emoji-badge">📊</em><div class="icon" data-icon="chart"></div><h3>Leaderboard</h3><p>The trees with the most wishes this season. Fill your branches and climb.</p><span class="go">See the board <span data-icon="arrow"></span></span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ornaments -->
+  <section class="section section-band" id="ornaments">
+    <div class="section-inner">
+      <div class="section-head">
+        <h2>Ornaments to hang on a friend’s tree</h2>
+        <p>Every wish arrives as an ornament. Here are all 20 your friends can choose from when they deco your tree.</p>
+      </div>
+      <div class="ornament-rail" id="ornamentRail"></div>
+    </div>
+  </section>
+
+  <!-- sealed letter -->
+  <section class="section" id="sealed">
+    <div class="section-inner">
+      <div class="letter-demo">
+        <div>
+          <h2>The writer decides who reads it.</h2>
+          <p class="muted">Every wish is private unless the person who wrote it says otherwise.</p>
+          <div class="card" style="padding:16px 18px;margin-bottom:10px"><h3 style="font-size:1rem">Private by default</h3><p style="font-size:.9rem">Only you and the tree’s owner can read your wish.</p></div>
+          <div class="card" style="padding:16px 18px;margin-bottom:10px"><h3 style="font-size:1rem">Public if you want</h3><p style="font-size:.9rem">Turn on “Let others read it” and visitors can read it once wishes open.</p></div>
+          <div class="card" style="padding:16px 18px"><h3 style="font-size:1rem">Anonymous, for real</h3><p style="font-size:.9rem">Hide your name and you show as Anonymous, even to the owner.</p></div>
+        </div>
+        <div>
+          <div class="letter-card">
+            <div class="to">Dear Alex,</div>
+            <p class="body">You made this year so much lighter. Wishing you a holiday full of good company and little joys.</p>
+            <p class="small muted" style="margin:0">From Anonymous</p>
+            <div class="seal">SEALED<br>DEC 25</div>
+          </div>
+          <p class="letter-mini"><span data-icon="lock"></span> Only Alex can read this until Dec 25.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- who to share -->
+  <section class="section section-band" id="who">
+    <div class="section-inner">
+      <div class="section-head">
+        <h2>Who to share your tree with</h2>
+        <p>A Deco My Tree link works for any circle of people who want to send a little warmth at Christmas.</p>
+      </div>
+      <div class="card-grid">
+        <div class="card"><div class="icon" data-icon="friends"></div><h3>Friends and group chats</h3><p>Drop your tree into the group chat and watch the branches fill with inside jokes and kind words.</p></div>
+        <div class="card"><div class="icon" data-icon="family"></div><h3>Family near and far</h3><p>Parents, cousins and relatives abroad can all hang a wish, wherever they’re spending the holidays.</p></div>
+        <div class="card"><div class="icon" data-icon="classmates"></div><h3>Classmates and coworkers</h3><p>An easy way for a class, club or team to say thank you and wrap up the year together.</p></div>
+        <div class="card"><div class="icon" data-icon="heart"></div><h3>Someone special</h3><p>Collect heartfelt notes from the people closest to you and open them all on Dec 25.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- leaderboard -->
+  <section class="section" id="leaderboard">
+    <div class="section-inner">
+      <div class="section-head">
+        <h2>Leaderboard</h2>
+        <p>Ranked by wishes received.</p>
+      </div>
+      <div class="lb-list" id="homeLb"></div>
+      <p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="/top">View leaderboard</a></p>
+    </div>
+  </section>
+
+  <!-- faq -->
+  <section class="section section-band" id="faq">
+    <div class="section-inner">
+      <div class="section-head center"><h2>Questions, answered</h2></div>
+      <div class="faq">
+        <details><summary>What is Deco My Tree?</summary><p>A free online Christmas tree you share with one link. Friends decorate it with ornaments that carry their wishes, and you read every message on Dec 25.</p></details>
+        <details><summary>Is Deco My Tree free?</summary><p>Yes. Creating a tree, sharing it and hanging wishes are all free.</p></details>
+        <details><summary>When can I read my wishes?</summary><p>On Dec 25. Until then every wish stays sealed: you can see who sent it, but not what it says.</p></details>
+        <details><summary>Who can read a wish?</summary><p>The writer can read their own wish at any time. The tree’s owner can read it from opening day. If the writer turns on “Let others read it”, visitors can also read it from that day.</p></details>
+        <details><summary>Can I send a wish anonymously?</summary><p>Yes. Turn on “Hide my name” and you’ll show as Anonymous, even to the owner.</p></details>
+        <details><summary>Do my friends need an app to decorate my tree?</summary><p>No. They open your link in any browser, pick an ornament and write a wish.</p></details>
+        <details><summary>How long can friends hang wishes?</summary><p>Until Jan 1. You can stop accepting wishes any time in your tree settings.</p></details>
+        <details><summary>Can I make more than one tree?</summary><p>One tree per account each year. You can change its look whenever you like.</p></details>
+        <details><summary>How does the AI Gesture Tree work?</summary><p>It uses your device’s camera and an on-device hand-tracking model to spot a wave. Nothing is uploaded — frames never leave your browser.</p></details>
+        <details><summary>How do I report a wish?</summary><p>Open the wish and choose Report at the bottom. Reports are private, and we review each one.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- cta -->
+  <section class="section">
+    <div class="section-inner">
+      <div class="cta">
+        <div id="ctaTree"></div>
+        <h2>Create your tree today.</h2>
+        <p>Invite friends to decorate it and fill the branches with wishes.</p>
+        <a class="btn btn-primary" href="/create">Create my tree</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"></footer>
+
+<script src="/js/tree-art.js"></script>
+<script src="/js/gl3d.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/home.js"></script>
+</body>
+</html>

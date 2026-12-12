@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa · Deco My Tree</title>
+<meta name="description" content="Add your group, draw names fairly, and share each person's private link. Everyone only sees who they're gifting.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem('deco:theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="snow-layer" aria-hidden="true"></div>
+<header class="topbar"></header>
+
+<main class="page-main">
+  <div class="page-head">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Draw names, keep secrets</p>
+    <h1>Secret Santa</h1>
+    <p>Add everyone in your group, then draw names. Each person gets a private link that reveals only their own match.</p>
+  </div>
+
+  <div class="two-col">
+    <section class="panel">
+      <h2>1. Your group</h2>
+      <p class="muted small">Add at least three people. Names stay on this device until you draw.</p>
+      <div class="people" id="peopleList"></div>
+      <div class="add-person">
+        <input id="personInput" type="text" maxlength="30" placeholder="Add a name…" autocomplete="off">
+        <button class="btn btn-ghost btn-sm" id="addPersonBtn">Add</button>
+      </div>
+      <label class="check" style="margin-top:14px"><input type="checkbox" id="excludeSelf"> <span>Don’t let anyone draw their own name <span class="muted">(recommended — always on for fair draws)</span></span></label>
+      <button class="btn btn-primary btn-wide" id="drawBtn" style="margin-top:8px"><span data-icon="dice"></span> Draw names</button>
+      <p class="small muted" style="text-align:center;margin:10px 0 0">Fair shuffle · no sign-ups · nothing uploaded</p>
+    </section>
+
+    <section class="panel" id="resultPanel">
+      <h2>2. The draw</h2>
+      <div id="santaResult">
+        <div class="santa-result">
+          <div class="hat">🎅</div>
+          <h3 style="margin-top:8px">No names drawn yet</h3>
+          <p class="muted small" style="margin:0">Add your group and press “Draw names”. Everyone will get a link like <code>/santa/s/xxxx</code>.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="note-strip" style="margin-top:16px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.1" stroke-linecap="round"/></svg>
+    <span>Draws are shuffled in your browser with a fair algorithm. Because everything happens on this device, share each private link with the right person yourself — the page never shows the whole list to one visitor.</span>
+  </div>
+</main>
+
+<footer class="site-footer"></footer>
+<script src="/js/tree-art.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/chrome.js"></script>
+<script src="/js/santa.js"></script>
+</body>
+</html>
