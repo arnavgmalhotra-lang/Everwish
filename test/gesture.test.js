@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const gestureCode = fs.readFileSync('public/js/gesture.js', 'utf8');
+const glCode = fs.readFileSync('public/js/gl3d.js', 'utf8');
+
+function setup(options = {}) {
+  const elements = {};
+  for (const id of ['gestureCanvas', 'gestureStatus', 'ornCount', 'gestureHint', 'camVideo', 'gestureStage', 'handDot', 'motionLevel', 'startCam', 'hangNext', 'shakeTree']) {
+    elements[id] = { style: {}, dataset: {}, hidden: false, listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn; }, animate() {} };
+  }
+  const video = elements.camVideo;
+  video.pause = () => { video.paused = true; };
+  video.play = options.play || (() => Promise.resolve());
+  video.videoWidth = 320; video.readyState = 2;
+  const listeners = {};
+  const document = {
+    hidden: false, getElementById: id => elements[id], querySelectorAll: () => [],
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: options.frame() }) }) })
+  };
+  let rafCallback;
+  const tree = { fallback: !!options.fallback, setWishes(w) { this.wishes = w.slice(); }, orbit(x, y) { this.moves.push([x, y]); }, moves: [] };
+  const context = { document, navigator: { mediaDevices: { getUserMedia: options.getUserMedia || (() => Promise.resolve(options.stream)) } },
+    DM: { toast() {}, fitStage: () => 400 }, DMChrome: { mount() {} }, DecoArt: { ornamentIds: ['bell'] },
+    GL3D: { createTree: () => tree }, requestAnimationFrame: fn => { rafCallback = fn; return 1; }, cancelAnimationFrame() {},
+    window: { addEventListener(name, fn) { listeners[name] = fn; } }, console };
+  context.window.DM = context.DM;
+  vm.runInNewContext(gestureCode, context);
+  return { elements, document, listeners, tree, frame: now => rafCallback(now) };
+}
+function stream() {
+  const track = { stopped: false, stop() { this.stopped = true; }, addEventListener(name, fn) { this[name] = fn; } };
+  return { track, getTracks: () => [track], getVideoTracks: () => [track] };
+}
+function image(x) {
+  const data = new Uint8ClampedArray(40 * 28 * 4);
+  if (x != null) for (let y = 7; y < 17; y++) for (let col = x; col < x + 4; col++) {
+    const i = (y * 40 + col) * 4; data[i] = data[i + 1] = data[i + 2] = 255;
+  }
+  return data;
+}
+
+test('camera responds to movement, releases stream on hide, and restarts', async () => {
+  let current = image(null); let active = stream();
+  const ui = setup({ getUserMedia: () => Promise.resolve(active), frame: () => current });
+  await ui.elements.startCam.listeners.click();
+  assert.equal(ui.elements.startCam.dataset.state, 'on');
+  ui.frame(100); current = image(8); ui.frame(140); current = image(12); ui.frame(180);
+  assert.ok(ui.tree.moves.length > 0);
+  assert.match(ui.elements.handDot.style.left, /%/);
+  ui.document.hidden = true; ui.listeners.visibilitychange();
+  assert.equal(active.track.stopped, true); assert.equal(ui.elements.camVideo.srcObject, null);
+  ui.document.hidden = false; active = stream(); await ui.elements.startCam.listeners.click();
+  assert.equal(ui.elements.startCam.dataset.state, 'on');
+  ui.elements.startCam.listeners.click(); assert.equal(active.track.stopped, true);
+});
+
+test('late camera permission cannot leak a stream after leaving', async () => {
+  let resolve; const active = stream();
+  const ui = setup({ getUserMedia: () => new Promise(r => { resolve = r; }), frame: () => image(null) });
+  const pending = ui.elements.startCam.listeners.click();
+  ui.document.hidden = true; ui.listeners.visibilitychange(); resolve(active); await pending;
+  assert.equal(active.track.stopped, true); assert.equal(ui.elements.camVideo.srcObject, null);
+  assert.equal(ui.elements.startCam.dataset.state, 'off');
+});
+
+test('failed video playback stops the acquired camera', async () => {
+  const active = stream();
+  const ui = setup({ stream: active, frame: () => image(null), play: () => Promise.reject(new Error('play failed')) });
+  await ui.elements.startCam.listeners.click();
+  assert.equal(active.track.stopped, true); assert.equal(ui.elements.startCam.dataset.state, 'off');
+});
+
+test('2D fallback retains controls and can add ornaments', () => {
+  const ui = setup({ fallback: true, frame: () => image(null) });
+  assert.equal(ui.elements.startCam.disabled, true);
+  ui.elements.hangNext.listeners.click(); assert.equal(ui.tree.wishes.length, 1);
+  ui.elements.shakeTree.listeners.click();
+});
+
+test('WebGL fallback replaces only the canvas and remains updateable', () => {
+  const art = { innerHTML: '', remove() {} }; let replaced;
+  const window = { DecoArt: true };
+  const context = { window, document: { createElement: () => art }, DecoArt: { treeSVG: ({ wishes }) => 'ornaments:' + wishes.length } };
+  vm.runInNewContext(glCode, context);
+  const tree = window.GL3D.createTree({ getContext: () => null, replaceWith: x => { replaced = x; } }, { wishes: [] });
+  assert.equal(replaced, art); tree.setWishes([{ id: 'one' }]); assert.equal(art.innerHTML, 'ornaments:1');
+  assert.doesNotThrow(() => tree.orbit(1, 0));
+});
