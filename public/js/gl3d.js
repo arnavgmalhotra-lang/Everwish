@@ -513,12 +513,21 @@
     } catch (e) { gl = null; }
 
     if (!gl) {
-      // graceful fallback: inline SVG
-      const host = canvas.parentElement;
-      host.innerHTML = window.DecoArt
-        ? DecoArt.treeSVG({ style: opts.style, topper: opts.topper, wishes: opts.wishes })
-        : '';
-      return { fallback: true, setWishes() {}, setLook() {}, destroy() {}, resize() {} };
+      // Replace only the canvas: other controls and camera overlays may share
+      // its parent. Keep the fallback updateable when ornaments are added.
+      const art = document.createElement('div');
+      art.className = 'gl-fallback';
+      const look = { style: opts.style, topper: opts.topper, wishes: opts.wishes || [] };
+      const render = () => { art.innerHTML = window.DecoArt ? DecoArt.treeSVG(look) : ''; };
+      render();
+      canvas.replaceWith(art);
+      return {
+        fallback: true,
+        setWishes(wishes) { look.wishes = wishes || []; render(); },
+        setLook(style, topper) { look.style = style || look.style; look.topper = topper || look.topper; render(); },
+        orbit() {}, zoom() {}, reset() {}, resize() {},
+        destroy() { art.remove(); }
+      };
     }
 
     const tri = program(gl, VS, FS);

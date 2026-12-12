@@ -41,7 +41,7 @@
   });
 
   function refresh() {
-    if (!tree.fallback) tree.setWishes(wishes);
+    tree.setWishes(wishes);
     ornCountEl.textContent = wishes.length + ' ' + (wishes.length === 1 ? 'ornament' : 'ornaments');
   }
 
@@ -72,15 +72,16 @@
 
   const FPS_CAP = 30;              // analyse at most 30 frames/second
   const FRAME_MS = 1000 / FPS_CAP;
-  const DEAD_ZONE = 0.9;           // pixels of centroid movement to ignore
-  const SMOOTH = 0.18;             // 0..1 — lower = smoother/slower
-  const ORBIT_GAIN = 0.045;        // centroid px → radians
+  const DEAD_ZONE = 0.12;           // pixels of centroid movement to ignore
+  const SMOOTH = 0.45;             // 0..1 — lower = smoother/slower
+  const ORBIT_GAIN = 0.065;        // centroid px → radians
   const MOTION_GATE = 22;          // changed pixels needed to count as "motion"
 
   let stream = null, raf = 0, prev = null, lastAnalysed = 0;
   let smoothX = null;              // exponentially smoothed centroid
   let motionLevel = 0;             // 0..1 for the level meter
   let lastWave = 0;                // debounce for the "wave" toast
+  let cameraRequest = 0;
   let armed = false;               // true once we've seen enough motion
 
   function analyse(now) {
@@ -113,7 +114,11 @@
     motionLevel += (Math.min(1, ratio * 9) - motionLevel) * 0.25;
     if (levelBar) levelBar.style.transform = 'scaleX(' + motionLevel.toFixed(3) + ')';
 
-    if (n < MOTION_GATE) { armed = false; return; }
+    if (n < MOTION_GATE || ratio > 0.65) {
+      armed = false; smoothX = null;
+      if (handDot) handDot.style.opacity = '0';
+      return;
+    }
 
     const cx = sx / n;
     const cy = sy / n;
@@ -125,25 +130,27 @@
     // move the little hand indicator on screen
     if (handDot) {
       handDot.style.opacity = '1';
-      handDot.style.transform = 'translate(' + (cx / PW * 100).toFixed(2) + '%, ' + (cy / PH * 100).toFixed(2) + '%)';
+      handDot.style.left = ((1 - cx / (PW - 1)) * 100).toFixed(2) + '%';
+      handDot.style.top = (cy / (PH - 1) * 100).toFixed(2) + '%';
     }
 
     if (Math.abs(delta) < DEAD_ZONE) return;
 
     // direct camera nudge — no synthetic events
-    tree.orbit(delta * ORBIT_GAIN, 0);
+    // The front-camera preview is mirrored; match the direction the user sees.
+    tree.orbit(-Math.max(-3, Math.min(3, delta)) * ORBIT_GAIN, 0);
 
     // gentle vertical tilt keeps it feeling alive
     tree.orbit(0, ((PH / 2 - cy) / PH) * 0.004);
 
     if (hintEl) {
-      hintEl.textContent = delta > 0 ? '👋 hand right → tree spins right' : '👋 hand left → tree spins left';
+      hintEl.textContent = delta < 0 ? '👋 motion right → tree spins right' : '👋 motion left → tree spins left';
     }
 
     // first big wave of the session gets a one-time confirmation
     if (!armed && now - lastWave > 6000 && n > MOTION_GATE * 2.2) {
       armed = true; lastWave = now;
-      toast('Hand detected — keep waving 🎄');
+      toast('Motion detected — keep waving 🎄');
     }
   }
 
@@ -157,12 +164,15 @@
   const startBtn = document.getElementById('startCam');
 
   function stopCamera() {
+    ++cameraRequest;
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null;
     cancelAnimationFrame(raf); raf = 0;
     prev = null; smoothX = null; motionLevel = 0;
     if (handDot) handDot.style.opacity = '0';
     if (levelBar) levelBar.style.transform = 'scaleX(0)';
+    video.pause();
+    video.srcObject = null;
     video.hidden = true;
     state('off');
     statusEl.textContent = 'Camera off — demo mode';
@@ -181,46 +191,61 @@
 
   startBtn.addEventListener('click', async () => {
     if (stream) { stopCamera(); toast('Camera off'); return; }
-
-    // pick the smallest camera stream that still tracks a hand well
-    const constraints = {
-      video: {
-        width: { ideal: 320 },
-        height: { ideal: 240 },
-        frameRate: { ideal: 24, max: 30 },
-        facingMode: 'user'
-      },
-      audio: false
-    };
-
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      statusEl.textContent = 'Camera unavailable — use HTTPS and check browser permissions';
+      toast('Camera needs a secure connection and a supported browser.');
+      return;
+    }
+    const request = ++cameraRequest;
+    const constraints = { video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' }, audio: false };
     state('starting');
     statusEl.textContent = 'Starting camera…';
+    let acquired = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      acquired = await navigator.mediaDevices.getUserMedia(constraints);
+      if (request !== cameraRequest || document.hidden) {
+        acquired.getTracks().forEach(t => t.stop());
+        if (request === cameraRequest) stopCamera();
+        return;
+      }
+      stream = acquired;
       video.srcObject = stream;
       video.hidden = false;
-      await video.play().catch(() => {});
-      statusEl.textContent = 'Live — wave your hand';
+      await video.play();
+      if (request !== cameraRequest) return;
+      const track = stream.getVideoTracks()[0];
+      if (track) track.addEventListener('ended', () => {
+        if (stream === acquired) {
+          stopCamera();
+          statusEl.textContent = 'Camera disconnected — start again';
+        }
+      }, { once: true });
+      statusEl.textContent = 'Live — wave in front of the camera';
       state('on');
       prev = null; smoothX = null; lastAnalysed = 0;
       raf = requestAnimationFrame(loop);
       toast('Camera on — wave and watch 🎄');
     } catch (err) {
-      state('off');
+      if (request !== cameraRequest) return;
+      stopCamera();
       const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
       statusEl.textContent = denied ? 'Camera blocked — allow access in your browser' : 'Camera unavailable';
-      toast(denied
-        ? 'Permit the camera in your address bar, then press Start again.'
-        : 'No camera access — try the buttons or drag the tree.');
+      toast(denied ? 'Permit the camera in your address bar, then press Start again.' : 'Could not start the camera — check it is connected and try again.');
     }
   });
 
   // release the camera when the user leaves the page (was leaking before)
   window.addEventListener('pagehide', stopCamera);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && stream) { stopCamera(); toast('Camera paused'); }
+    if (document.hidden && (stream || startBtn.dataset.state === 'starting')) { stopCamera(); toast('Camera paused'); }
   });
 
   refresh();
   state('off');
+  if (tree.fallback) {
+    startBtn.disabled = true;
+    startBtn.textContent = '3D not supported';
+    statusEl.textContent = '3D unavailable — showing a 2D tree';
+    hintEl.textContent = 'Try another browser or enable WebGL for 3D';
+  }
 })();
