@@ -7,7 +7,7 @@ const glCode = fs.readFileSync('public/js/gl3d.js', 'utf8');
 
 function setup(options = {}) {
   const elements = {};
-  for (const id of ['gestureCanvas', 'gestureStatus', 'ornCount', 'gestureHint', 'camVideo', 'gestureStage', 'handDot', 'motionLevel', 'startCam', 'hangNext', 'shakeTree']) {
+  for (const id of ['gestureCanvas', 'gestureStatus', 'ornCount', 'gestureHint', 'camVideo', 'gestureStage', 'handDot', 'motionLevel', 'startCam', 'hangNext', 'shakeTree', 'cameraHelp']) {
     elements[id] = { style: {}, dataset: {}, hidden: false, listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn; }, animate() {} };
   }
   const video = elements.camVideo;
@@ -88,4 +88,32 @@ test('WebGL fallback replaces only the canvas and remains updateable', () => {
   const tree = window.GL3D.createTree({ getContext: () => null, replaceWith: x => { replaced = x; } }, { wishes: [] });
   assert.equal(replaced, art); tree.setWishes([{ id: 'one' }]); assert.equal(art.innerHTML, 'ornaments:1');
   assert.doesNotThrow(() => tree.orbit(1, 0));
+});
+
+
+test('camera retries with browser defaults if preferred settings fail', async () => {
+  let attempts = 0; const active = stream();
+  const ui = setup({ getUserMedia: constraints => {
+    attempts++;
+    if (attempts === 1) return Promise.reject(Object.assign(new Error('unsupported'), { name: 'OverconstrainedError' }));
+    assert.equal(constraints.video, true);
+    return Promise.resolve(active);
+  }, frame: () => image(null) });
+  await ui.elements.startCam.listeners.click();
+  assert.equal(attempts, 2); assert.equal(ui.elements.startCam.dataset.state, 'on');
+});
+
+test('camera errors explain the cause without retrying permission denial', async () => {
+  let attempts = 0;
+  const ui = setup({ getUserMedia: () => { attempts++; return Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); }, frame: () => image(null) });
+  await ui.elements.startCam.listeners.click();
+  assert.equal(attempts, 1); assert.match(ui.elements.cameraHelp.textContent, /permission was denied/);
+  assert.equal(ui.elements.cameraHelp.hidden, false);
+});
+
+test('busy camera gives specific help', async () => {
+  const ui = setup({ getUserMedia: () => Promise.reject(Object.assign(new Error('busy'), { name: 'NotReadableError' })), frame: () => image(null) });
+  await ui.elements.startCam.listeners.click();
+  assert.match(ui.elements.cameraHelp.textContent, /other apps or tabs/);
+  assert.match(ui.elements.cameraHelp.textContent, /NotReadableError/);
 });
