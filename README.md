@@ -126,3 +126,9 @@ public/
 All artwork is drawn in code (SVG + WebGL geometry), so the site works fully offline with no image
 requests. The leaderboard is seeded with demo trees so the board isn't empty; delete `data/db.json`
 for a clean slate.
+
+### Background music in the admin panel
+
+Open `/admin`, unlock it with `ADMIN_TOKEN`, and use **Background music** to upload or replace an MP3 (up to 7 MB), adjust its volume and looping, preview it, or remove it to restore the original generated tune. Visitors start playback with the music button; changes take effect on their next page load. Only upload audio you have permission to distribute. The MP3 is separate from the tree JSON backup, so keep your own copy.
+
+Music uses Upstash Redis when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or the corresponding `KV_REST_API_*` variables) are configured. Otherwise it is saved to `data/music.json`. Render's local filesystem is ephemeral, so configure Upstash for music to survive restarts and redeploys. Uploads count toward your Redis storage and request limits.
