@@ -1,4 +1,0 @@
-
-# Admin-uploaded music (stored in Upstash in production)
-data/music.json
-node_modules/

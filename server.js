@@ -406,68 +406,6 @@ function requireAdmin(req, res, next) {
   res.status(401).json({ error: 'Admin token required.' });
 }
 
-// Music is kept separately from the tree database so uploads do not bloat backups
-// or rewrite all tree data. On Render, Upstash is needed to survive deploys.
-const MUSIC_FILE = path.join(DATA_DIR, 'music.json');
-const MUSIC_LIMIT = 7 * 1024 * 1024;
-async function readMusic() {
-  if (USE_KV) {
-    const result = await kvCommand(['GET', 'deco:music:track']);
-    if (result.error) throw new Error(result.error);
-    return result.result ? JSON.parse(result.result) : null;
-  }
-  try { return JSON.parse(await fs.promises.readFile(MUSIC_FILE, 'utf8')); }
-  catch (e) { if (e.code === 'ENOENT') return null; throw e; }
-}
-async function writeMusic(track) {
-  if (USE_KV) {
-    const result = await kvCommand(track ? ['SET', 'deco:music:track', JSON.stringify(track)] : ['DEL', 'deco:music:track']);
-    if (result.error) throw new Error(result.error);
-  } else {
-    await fs.promises.mkdir(DATA_DIR, { recursive: true });
-    if (track) await fs.promises.writeFile(MUSIC_FILE, JSON.stringify(track));
-    else await fs.promises.rm(MUSIC_FILE, { force: true });
-  }
-}
-const musicInfo = track => track ? { custom: true, name: track.name, volume: track.volume, loop: track.loop, version: track.version } : { custom: false };
-const musicRoute = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
-app.get('/api/music', musicRoute(async (req, res) => {
-  const track = await readMusic();
-  res.set(NO_STORE).json(musicInfo(track));
-}));
-app.get('/api/music/audio', musicRoute(async (req, res) => {
-  const track = await readMusic();
-  if (!track) return res.sendStatus(404);
-  res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  res.send(Buffer.from(track.audio, 'base64'));
-}));
-app.get('/api/admin/music', requireAdmin, musicRoute(async (req, res) => {
-  res.set(NO_STORE).json({ ...musicInfo(await readMusic()), storage: USE_KV ? 'upstash' : 'file' });
-}));
-app.put('/api/admin/music', requireAdmin, express.raw({ type: 'application/octet-stream', limit: MUSIC_LIMIT }), musicRoute(async (req, res) => {
-  const audio = req.body;
-  if (!Buffer.isBuffer(audio) || audio.length < 4 || !(audio.toString('ascii', 0, 3) === 'ID3' || (audio[0] === 0xff && (audio[1] & 0xe0) === 0xe0))) {
-    return res.status(400).json({ error: 'Please select a valid MP3 file.' });
-  }
-  const old = await readMusic();
-  const track = { audio: audio.toString('base64'), name: clean(decodeURIComponent((req.get('x-music-name') || 'Track.mp3').replace(/%(?![0-9a-f]{2})/gi, '%25')), 100), volume: old ? old.volume : 0.3, loop: old ? old.loop : true, version: crypto.randomBytes(8).toString('hex') };
-  await writeMusic(track);
-  res.json(musicInfo(track));
-}));
-app.patch('/api/admin/music', requireAdmin, musicRoute(async (req, res) => {
-  const track = await readMusic();
-  if (!track) return res.status(404).json({ error: 'Upload an MP3 first.' });
-  const { volume, loop } = req.body || {};
-  if (typeof volume !== 'number' || !Number.isFinite(volume) || volume < 0 || volume > 1 || typeof loop !== 'boolean') return res.status(400).json({ error: 'Invalid music settings.' });
-  track.volume = volume; track.loop = loop;
-  await writeMusic(track);
-  res.json(musicInfo(track));
-}));
-app.delete('/api/admin/music', requireAdmin, musicRoute(async (req, res) => {
-  await writeMusic(null);
-  res.json({ custom: false });
-}));
-
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
   const trees = Object.values(db.trees);
   const wishes = trees.reduce((n, t) => n + t.wishes.length, 0);
@@ -684,7 +622,6 @@ app.use((err, req, res, next) => {
   console.error('route error:', req.method, req.path, '-', err && err.message);
   if (res.headersSent) return next(err);
   if (req.path.startsWith('/api/')) {
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'MP3 must be 7 MB or smaller.' });
     return res.status(500).json({ error: 'Something went wrong on our side. Try again in a moment.' });
   }
   res.status(500).send('<h1>Something went wrong</h1><p><a href="/">Back to the tree</a></p>');

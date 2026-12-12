@@ -18,7 +18,7 @@
       headers: { 'x-admin-token': token, 'Content-Type': 'application/json' }
     });
     if (res.status === 401) throw new Error('Wrong admin token.');
-    if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || 'Admin request failed (' + res.status + ').'); }
+    if (!res.ok) throw new Error('Admin request failed (' + res.status + ').');
     return res.json();
   }
 
@@ -82,7 +82,6 @@
       } catch (e) { toast(e.message); }
     }));
 
-    await loadMusic();
     const f = await adminApi('/feedback');
     $('admFeedback').innerHTML = f.feedback.length ? f.feedback.map(x => `
       <div class="mini-row" style="cursor:default">
@@ -93,50 +92,6 @@
         </span>
       </div>`).join('') : '<p class="muted small">No feedback yet.</p>';
   }
-
-  async function loadMusic() {
-    const info = await adminApi('/music');
-    $('musicStatus').textContent = info.custom ? 'Current track: ' + info.name : 'No MP3 uploaded — the original generated music is playing.';
-    $('musicStorage').textContent = info.storage === 'file' ? 'This server uses local storage. On Render, uploads can disappear on redeploy or restart; configure Upstash Redis for persistence.' : 'Music is stored in Upstash.';
-    $('musicSettings').hidden = !info.custom;
-    $('musicPreview').hidden = !info.custom;
-    if (info.custom) {
-      $('musicVolume').value = Math.round(info.volume * 100);
-      $('musicVolumeValue').textContent = $('musicVolume').value;
-      $('musicLoop').checked = info.loop;
-      const src = '/api/music/audio?v=' + encodeURIComponent(info.version);
-      if ($('musicPreview').getAttribute('src') !== src) $('musicPreview').setAttribute('src', src);
-    } else { $('musicPreview').pause(); $('musicPreview').removeAttribute('src'); }
-  }
-  async function musicRequest(method, body, headers) {
-    const res = await fetch('/api/admin/music', { method, headers: { 'x-admin-token': token, ...headers }, body });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Music request failed (' + res.status + ').');
-    await loadMusic();
-  }
-  $('musicVolume').addEventListener('input', () => { $('musicVolumeValue').textContent = $('musicVolume').value; });
-  $('musicUpload').addEventListener('submit', async e => {
-    e.preventDefault();
-    const file = $('musicFile').files[0];
-    if (!file) return;
-    if (file.size > 7 * 1024 * 1024) return toast('MP3 must be 7 MB or smaller.');
-    const button = e.submitter; button.disabled = true;
-    try {
-      await musicRequest('PUT', file, { 'Content-Type': 'application/octet-stream', 'x-music-name': encodeURIComponent(file.name) });
-      $('musicFile').value = ''; toast('Music uploaded');
-    } catch (err) { toast(err.message); } finally { button.disabled = false; }
-  });
-  $('musicSettings').addEventListener('submit', async e => {
-    e.preventDefault();
-    try {
-      await musicRequest('PATCH', JSON.stringify({ volume: Number($('musicVolume').value) / 100, loop: $('musicLoop').checked }), { 'Content-Type': 'application/json' });
-      toast('Music settings saved');
-    } catch (err) { toast(err.message); }
-  });
-  $('musicRemove').addEventListener('click', async () => {
-    if (!confirm('Remove the MP3 and restore the original music?')) return;
-    try { await musicRequest('DELETE'); toast('Original music restored'); } catch (err) { toast(err.message); }
-  });
 
   async function unlock(tok) {
     token = tok;
