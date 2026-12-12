@@ -525,7 +525,7 @@
         fallback: true,
         setWishes(wishes) { look.wishes = wishes || []; render(); },
         setLook(style, topper) { look.style = style || look.style; look.topper = topper || look.topper; render(); },
-        orbit() {}, zoom() {}, reset() {}, resize() {},
+        orbit() {}, zoom() {}, reset() {}, setGestureActive() {}, resize() {},
         destroy() { art.remove(); }
       };
     }
@@ -575,7 +575,8 @@
 
     /* camera */
     const cam = { yaw: 0.5, pitch: 0.14, dist: opts.dist || 9.6, target: [0, 2.5, 0] };
-    let dragging = false, lastX = 0, lastY = 0, lastMove = 0, running = true, raf = 0;
+    let dragging = false, lastX = 0, lastY = 0, lastMove = performance.now(), running = true, raf = 0;
+    let gestureActive = false;
     const interactive = opts.interactive !== false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const allowAutoRotate = opts.autoRotate !== false && !reduced;
@@ -597,6 +598,7 @@
       canvas.addEventListener('pointerleave', end);
       canvas.addEventListener('wheel', e => {
         e.preventDefault();
+        lastMove = performance.now();
         cam.dist = Math.max(5.2, Math.min(14, cam.dist + Math.sign(e.deltaY) * 0.6));
       }, { passive: false });
       canvas.addEventListener('dblclick', () => { cam.yaw = 0.5; cam.pitch = 0.14; cam.dist = 9.6; });
@@ -651,7 +653,7 @@
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-      if (allowAutoRotate && !dragging && now - lastMove > 2200) cam.yaw += dt * 0.16;
+      if (allowAutoRotate && !dragging && !gestureActive && now - lastMove > 2200) cam.yaw += dt * (opts.autoRotateSpeed == null ? 0.16 : opts.autoRotateSpeed);
 
       const proj = M.persp(Math.PI / 4.7, w / Math.max(1, h), 0.1, 90);
       const eye = [
@@ -715,15 +717,22 @@
       // Direct camera control for external drivers (hand gestures, keyboard,
       // on-screen sliders). Bypasses synthetic pointer events entirely.
       orbit(dYaw, dPitch) {
+        lastMove = performance.now();
         if (typeof dYaw === 'number') cam.yaw += dYaw;
         if (typeof dPitch === 'number') {
           cam.pitch = Math.max(-0.25, Math.min(0.85, cam.pitch + dPitch));
         }
       },
       zoom(delta) {
+        lastMove = performance.now();
         cam.dist = Math.max(5.2, Math.min(14, cam.dist + delta));
       },
-      reset() { cam.yaw = 0.5; cam.pitch = 0.14; cam.dist = opts.dist || 9.6; },
+      reset() { lastMove = performance.now(); cam.yaw = 0.5; cam.pitch = 0.14; cam.dist = opts.dist || 9.6; },
+      setGestureActive(active) {
+        active = !!active;
+        if (active || gestureActive !== active) lastMove = performance.now();
+        gestureActive = active;
+      },
       camera() { return { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }; },
       resize,
       destroy() {

@@ -29,7 +29,7 @@
 
   const tree = GL3D.createTree(canvas, {
     style: 'midnight', topper: 'northstar', wishes,
-    dist: 8.6, interactive: true, autoRotate: false
+    dist: 8.6, interactive: true, autoRotate: true, autoRotateSpeed: 0.1
   });
 
   function refresh() {
@@ -197,14 +197,16 @@
     if (!usingHands || !stream) return;
     const points = result.multiHandLandmarks && result.multiHandLandmarks[0];
     if (!points) {
+      tree.setGestureActive(false);
       resetHandState();
       handDot.style.opacity = '0';
       hintEl.textContent = 'Show one hand to the camera';
       return;
     }
     const gesture = HandControls.classify(points, activeType === 'pinch');
-    if (!gesture) return;
+    if (!gesture) { tree.setGestureActive(false); return; }
     const type = gesture.type;
+    tree.setGestureActive(type !== 'neutral');
     handDot.style.opacity = '1';
     handDot.style.left = ((1 - points[9].x) * 100).toFixed(1) + '%';
     handDot.style.top = (points[9].y * 100).toFixed(1) + '%';
@@ -249,7 +251,7 @@
     Promise.resolve().then(() => hands.send({ image: video })).catch(err => {
       console.error('Hand tracking failed:', err);
       if (usingHands) {
-        usingHands = false; resetHandState();
+        usingHands = false; resetHandState(); tree.setGestureActive(false);
         statusEl.textContent = 'Hand tracking unavailable — basic motion mode';
         cameraHelp.textContent = 'Hand tracking stopped. Basic motion control is still available; restart the camera to try again.';
         cameraHelp.hidden = false;
@@ -264,7 +266,7 @@
 
   function stopCamera() {
     ++cameraRequest;
-    usingHands = false; resetHandState();
+    usingHands = false; resetHandState(); tree.setGestureActive(false);
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null;
     cancelAnimationFrame(raf); raf = 0;
