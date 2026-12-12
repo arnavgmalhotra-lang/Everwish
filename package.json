@@ -9,6 +9,7 @@
     "seed:force": "node seed.js --force"
   },
   "dependencies": {
+    "@mediapipe/hands": "0.4.1675469240",
     "express": "^4.19.2",
     "serverless-http": "^4.0.0"
   },

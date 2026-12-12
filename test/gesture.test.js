@@ -7,16 +7,17 @@ const glCode = fs.readFileSync('public/js/gl3d.js', 'utf8');
 
 function setup(options = {}) {
   const elements = {};
-  for (const id of ['gestureCanvas', 'gestureStatus', 'ornCount', 'gestureHint', 'camVideo', 'gestureStage', 'handDot', 'motionLevel', 'startCam', 'hangNext', 'shakeTree', 'cameraHelp']) {
+  for (const id of ['gestureCanvas', 'gestureStatus', 'ornCount', 'gestureHint', 'camVideo', 'gestureStage', 'handDot', 'motionLevel', 'startCam', 'hangNext', 'shakeTree', 'cameraHelp', 'gestureSensitivity', 'sensitivityValue']) {
     elements[id] = { style: {}, dataset: {}, hidden: false, listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn; }, animate() {} };
   }
+  elements.gestureSensitivity.value = '2';
   const video = elements.camVideo;
   video.pause = () => { video.paused = true; };
   video.play = options.play || (() => Promise.resolve());
   video.videoWidth = 320; video.readyState = 2;
   const listeners = {};
   const document = {
-    hidden: false, getElementById: id => elements[id], querySelectorAll: () => [],
+    hidden: false, head: { appendChild: script => script.onerror() }, getElementById: id => elements[id], querySelectorAll: () => [],
     addEventListener: (name, fn) => { listeners[name] = fn; },
     createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: options.frame() }) }) })
   };

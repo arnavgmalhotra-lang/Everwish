@@ -132,3 +132,9 @@ for a clean slate.
 Open `/admin`, unlock it with `ADMIN_TOKEN`, and use **Background music** to upload or replace an MP3 (up to 7 MB), adjust its volume and looping, preview it, or remove it to restore the original generated tune. Visitors start playback with the music button; changes take effect on their next page load. Only upload audio you have permission to distribute. The MP3 is separate from the tree JSON backup, so keep your own copy.
 
 Music uses Upstash Redis when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or the corresponding `KV_REST_API_*` variables) are configured. Otherwise it is saved to `data/music.json`. Render's local filesystem is ephemeral, so configure Upstash for music to survive restarts and redeploys. Uploads count toward your Redis storage and request limits.
+
+### Hand-controlled tree
+
+On `/gesture`, visitors can start their camera and use an open hand to turn and tilt, pinch to zoom, a fist for a visual burst, a peace sign to add an ornament, or a thumbs up to reset the view. Hold the last three gestures briefly to avoid accidental activation. The sensitivity slider defaults to gentle. The burst is visual only; it does not remove ornaments. Dragging and buttons remain available.
+
+The hand-tracking runtime and model are served from the `@mediapipe/hands` npm dependency when installed on the Node server (including Render); camera frames are processed in the browser. The first use downloads the model. If hand tracking cannot load, the page falls back to basic motion control. Camera access requires HTTPS and permission; WebGL is required for the interactive 3D view.

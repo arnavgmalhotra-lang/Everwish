@@ -1,17 +1,6 @@
-/* Deco My Tree — hand-gesture tree.
- *
- * Performance design (this is the part that was lagging before):
- *  · Camera frames are analysed on a tiny 40x28 buffer, not the full frame.
- *  · `getImageData` is called once per frame on that tiny buffer, and the
- *    whole frame-difference loop is a single pass over ~1,120 RGBA pixels
- *    instead of 2,604 — and it runs at a fixed 30 fps cap, not the display
- *    refresh rate, so a 120 Hz phone doesn't do 4x the work.
- *  · Motion drives `tree.orbit()` directly. The old code dispatched 6 fake
- *    PointerEvents per frame to simulate a drag, which forced layout and
- *    pointer-capture work 180 times a second.
- *  · Everything is smoothed with an exponential filter so the tree glides
- *    instead of snapping, and a small dead-zone ignores camera noise.
- *  · Frames never leave the device. No model downloads, no network calls.
+/* Deco My Tree — on-device hand controls with a lightweight motion fallback.
+ * MediaPipe and its model are loaded from this site only after camera access.
+ * Video frames stay on the device; the server receives no camera images.
  */
 (function () {
   'use strict';
@@ -28,6 +17,9 @@
   const handDot = document.getElementById('handDot');
   const levelBar = document.getElementById('motionLevel');
 
+  const sensitivity = document.getElementById('gestureSensitivity');
+  const sensitivityValue = document.getElementById('sensitivityValue');
+  sensitivity.addEventListener('input', () => { sensitivityValue.textContent = ['Very gentle', 'Gentle', 'Medium', 'Responsive', 'High'][Number(sensitivity.value) - 1]; });
   const ids = DecoArt.ornamentIds;
   const wishes = [];
 
@@ -74,7 +66,7 @@
   const FRAME_MS = 1000 / FPS_CAP;
   const DEAD_ZONE = 0.12;           // pixels of centroid movement to ignore
   const SMOOTH = 0.45;             // 0..1 — lower = smoother/slower
-  const ORBIT_GAIN = 0.065;        // centroid px → radians
+  const ORBIT_GAIN = 0.02;        // centroid px → radians
   const MOTION_GATE = 22;          // changed pixels needed to count as "motion"
 
   let stream = null, raf = 0, prev = null, lastAnalysed = 0;
@@ -154,9 +146,115 @@
     }
   }
 
+  // MediaPipe Hands is served from this site, not a third-party CDN. Only
+  // hand landmarks are used; camera frames stay in the browser.
+  let hands = null, handsPromise = null, usingHands = false, busy = false;
+  let activeType = null, candidate = null, candidateAt = 0, latched = false;
+  let handX = null, handY = null, pinchValue = null, lastAction = -Infinity;
+  function resetHandState() {
+    activeType = candidate = null; candidateAt = 0; latched = false;
+    handX = handY = pinchValue = null;
+  }
+  function loadHands() {
+    if (handsPromise) return handsPromise;
+    handsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/vendor/mediapipe/hands/hands.js';
+      script.onload = resolve; script.onerror = () => reject(new Error('Hand tracking download failed'));
+      document.head.appendChild(script);
+    }).then(async () => {
+      const detector = new window.Hands({ locateFile: name => '/vendor/mediapipe/hands/' + name });
+      detector.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.65, minTrackingConfidence: 0.65 });
+      detector.onResults(handleHands);
+      try { await detector.initialize(); } catch (e) { detector.close(); throw e; }
+      hands = detector;
+      return detector;
+    }).catch(err => { handsPromise = null; throw err; });
+    return handsPromise;
+  }
+
+  function burstTree() {
+    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) canvas.animate([
+      { transform: 'scale(1) rotate(0)' },
+      { transform: 'scale(1.035) rotate(-1deg)' },
+      { transform: 'scale(1) rotate(0)' }
+    ], { duration: 650, easing: 'ease-out' });
+    for (let i = 0; i < 18; i++) {
+      const sparkle = document.createElement('span');
+      sparkle.className = 'gesture-sparkle'; sparkle.textContent = i % 3 ? '✦' : '✨';
+      stage.appendChild(sparkle);
+      const angle = i * Math.PI * 2 / 18;
+      const animation = sparkle.animate([
+        { transform: 'translate(-50%, -50%) scale(.3)', opacity: 1 },
+        { transform: 'translate(calc(-50% + ' + Math.round(Math.cos(angle) * 150) + 'px), calc(-50% + ' + Math.round(Math.sin(angle) * 150) + 'px)) scale(1.2)', opacity: 0 }
+      ], { duration: 900, easing: 'ease-out' });
+      animation.onfinish = () => sparkle.remove();
+    }
+    toast('Festive burst! ✨');
+  }
+
+  function handleHands(result) {
+    if (!usingHands || !stream) return;
+    const points = result.multiHandLandmarks && result.multiHandLandmarks[0];
+    if (!points) {
+      resetHandState();
+      handDot.style.opacity = '0';
+      hintEl.textContent = 'Show one hand to the camera';
+      return;
+    }
+    const gesture = HandControls.classify(points, activeType === 'pinch');
+    if (!gesture) return;
+    const type = gesture.type;
+    handDot.style.opacity = '1';
+    handDot.style.left = ((1 - points[9].x) * 100).toFixed(1) + '%';
+    handDot.style.top = (points[9].y * 100).toFixed(1) + '%';
+    levelBar.style.transform = 'scaleX(.35)';
+    const gain = Number(sensitivity.value) / 2;
+    if (type !== activeType) { handX = handY = pinchValue = null; activeType = type; }
+    if (type === 'palm') {
+      const x = 1 - points[9].x, y = points[9].y;
+      if (handX !== null) {
+        // Low-pass filtering + small per-frame limits keep movement gentle.
+        const dx = x - handX, dy = y - handY;
+        if (Math.abs(dx) > .004) tree.orbit(Math.max(-.035, Math.min(.035, dx * .45 * gain)), 0);
+        if (Math.abs(dy) > .004) tree.orbit(0, Math.max(-.015, Math.min(.015, dy * .22 * gain)));
+        handX += dx * .28; handY += dy * .28;
+      } else { handX = x; handY = y; }
+      hintEl.textContent = '🖐 Move your open hand to turn';
+    } else if (type === 'pinch') {
+      if (pinchValue !== null) {
+        const delta = gesture.pinch - pinchValue;
+        if (Math.abs(delta) > .035) tree.zoom(Math.max(-.10, Math.min(.10, -delta * .13 * gain)));
+        pinchValue += delta * .25;
+      } else pinchValue = gesture.pinch;
+      hintEl.textContent = '🤏 Open or close your pinch to zoom';
+    } else {
+      hintEl.textContent = type === 'fist' ? '✊ Hold for a burst' : type === 'peace' ? '✌️ Hold to add an ornament' : type === 'thumbs-up' ? '👍 Hold to reset the view' : 'Show an open hand or gesture';
+    }
+    // Discrete actions require a steady hold, then a different gesture before
+    // they can fire again. This prevents accidental repeated activations.
+    if (candidate !== type) { candidate = type; candidateAt = performance.now(); latched = false; }
+    if (!latched && performance.now() - candidateAt > 900 && performance.now() - lastAction > 2000) {
+      if (type === 'fist') { burstTree(); latched = true; lastAction = performance.now(); }
+      else if (type === 'peace') { hangNext(); latched = true; lastAction = performance.now(); }
+      else if (type === 'thumbs-up') { tree.reset(); toast('View reset'); latched = true; lastAction = performance.now(); }
+    }
+  }
+
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    analyse(now);
+    if (!usingHands) { analyse(now); return; }
+    if (busy || !hands || now - lastAnalysed < 1000 / 15 || !video.videoWidth || video.readyState < 2) return;
+    lastAnalysed = now; busy = true;
+    Promise.resolve().then(() => hands.send({ image: video })).catch(err => {
+      console.error('Hand tracking failed:', err);
+      if (usingHands) {
+        usingHands = false; resetHandState();
+        statusEl.textContent = 'Hand tracking unavailable — basic motion mode';
+        cameraHelp.textContent = 'Hand tracking stopped. Basic motion control is still available; restart the camera to try again.';
+        cameraHelp.hidden = false;
+      }
+    }).finally(() => { busy = false; });
   }
 
   /* ────────────────────────── camera controls ────────────────────────── */
@@ -166,6 +264,7 @@
 
   function stopCamera() {
     ++cameraRequest;
+    usingHands = false; resetHandState();
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null;
     cancelAnimationFrame(raf); raf = 0;
@@ -232,7 +331,20 @@
           statusEl.textContent = 'Camera disconnected — start again';
         }
       }, { once: true });
-      statusEl.textContent = 'Live — wave in front of the camera';
+      statusEl.textContent = 'Loading hand tracking…';
+      try {
+        await loadHands();
+        if (request !== cameraRequest) return;
+        usingHands = true;
+        statusEl.textContent = 'Live — show one hand';
+        cameraHelp.hidden = true;
+      } catch (e) {
+        if (request !== cameraRequest) return;
+        usingHands = false;
+        statusEl.textContent = 'Basic motion mode — hand tracking unavailable';
+        cameraHelp.textContent = 'Hand tracking could not load. Basic motion control still works; check your connection and restart to try again.';
+        cameraHelp.hidden = false;
+      }
       state('on');
       prev = null; smoothX = null; lastAnalysed = 0;
       raf = requestAnimationFrame(loop);
