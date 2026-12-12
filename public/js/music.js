@@ -151,7 +151,7 @@
     master.gain.linearRampToValueAtTime(target, now + seconds);
   }
 
-  function start() {
+  function startGenerated() {
     if (!ctx) buildGraph();
     if (ctx.state === 'suspended') ctx.resume();
     playing = true;
@@ -161,7 +161,7 @@
     try { localStorage.setItem(KEY, 'on'); } catch (e) {}
   }
 
-  function stop() {
+  function stopGenerated() {
     playing = false;
     clearTimeout(timer);
     timer = null;
@@ -170,6 +170,40 @@
     try { localStorage.setItem(KEY, 'off'); } catch (e) {}
   }
 
+  // Fetch the current site-wide setting once per page. The MP3 is only fetched
+  // when a visitor chooses to play it, never automatically on page load.
+  let audio = null;
+  let startRequest = 0;
+  const musicConfig = fetch('/api/music', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('Music settings unavailable'); return r.json(); });
+  // Attach a handler immediately so a network failure never becomes unhandled.
+  musicConfig.catch(() => {});
+
+  async function start() {
+    const request = ++startRequest;
+    let config;
+    try { config = await musicConfig; }
+    catch (e) { console.error('Could not load music settings', e); return; }
+    if (request !== startRequest) return;
+    if (!config.custom) { startGenerated(); return; }
+    if (!audio) {
+      audio = new Audio('/api/music/audio?v=' + encodeURIComponent(config.version));
+      audio.addEventListener('ended', () => { playing = false; paint(false); });
+    }
+    audio.volume = config.volume;
+    audio.loop = config.loop;
+    try {
+      await audio.play();
+      if (request !== startRequest) { audio.pause(); return; }
+      playing = true; paint(true);
+      try { localStorage.setItem(KEY, 'on'); } catch (e) {}
+    } catch (e) { console.error('Could not play background music', e); paint(false); }
+  }
+  function stop() {
+    ++startRequest;
+    if (audio) { audio.pause(); playing = false; paint(false); try { localStorage.setItem(KEY, 'off'); } catch (e) {} }
+    else stopGenerated();
+  }
   function toggle() { playing ? stop() : start(); }
 
   /* ───────────────────────────── the button ───────────────────────────── */
@@ -232,7 +266,12 @@
 
   // Pause when the tab is hidden so nothing plays in the background.
   document.addEventListener('visibilitychange', () => {
-    if (!ctx || !playing) return;
-    if (document.hidden) { ctx.suspend(); } else { ctx.resume(); }
+    if (!playing) return;
+    if (audio) {
+      if (document.hidden) audio.pause();
+      else audio.play().catch(() => { playing = false; paint(false); });
+    } else if (ctx) {
+      if (document.hidden) ctx.suspend(); else ctx.resume();
+    }
   });
 })();
