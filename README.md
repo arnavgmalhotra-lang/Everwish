@@ -190,3 +190,7 @@ The tree page and gesture demo provide buttons to turn, tilt, zoom and reset the
 ### Optional wish drafts
 
 In the wish composer, **Save draft on this device** explicitly stores the message, name, ornament and privacy choices in this browser's local storage, separately for each tree. Nothing is saved automatically or sent to the tree until the wish is submitted. Restore or discard a saved draft using the buttons in the composer; discarding does not erase writing currently in the form. A successful submission attempts to remove the saved draft. Clearing browser storage also removes drafts, and blocked or full storage prevents saving. Drafts are not encrypted: anyone with access to this browser or its local storage may be able to read them, so avoid saving sensitive text on shared devices.
+
+### Find wishes
+
+Use the sender search, availability filter and ordering controls above the wish list to navigate larger trees. Search uses only the sender labels already displayed on the page (anonymous senders remain anonymous; your own wish is labeled “You”). “Available to me” follows your current permissions, including opening rules; it does not unlock wishes. The controls filter the list in your browser and do not alter the 3D tree or the stored order. No search is sent to the server.
