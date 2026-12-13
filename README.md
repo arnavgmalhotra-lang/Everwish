@@ -213,3 +213,11 @@ Access follows the wish's opening and privacy rules: anyone may view a public wi
 ### Written media transcripts
 
 A wish sender can add, edit or clear an optional written transcript or description (up to 2,000 characters) from the same browser/device. This can help make a voice or video wish accessible without relying on playback. It is manually written, not synchronized captions or automatic transcription, and it follows the wish's privacy and opening rules. The transcript is stored with the wish, remains if media is replaced or removed, and is included in the admin tree-data backup; clear the field and save to delete it. On Render, persistent tree data requires Upstash.
+
+### Text keepsakes
+
+When a wish is available to read, its viewer can download a plain-text keepsake containing the sender label and wish text; a media transcript can optionally be included. The download is assembled in the browser from that already-readable wish. It does not include photos, video, audio, private owner replies, device tokens or other wishes, and does not change who can view the wish online. A downloaded file can be read by anyone with access to it, so store and share it carefully. Downloading one wish is not a complete backup of a tree or its attachments.
+
+### Wish constellation
+
+On a tree page, choose **Wish constellation** to see wishes as connected stars. Select a star to open the same wish viewer and apply the same privacy and opening rules; the sky shows only the sender labels already visible in the wish list, never sealed message text. Stars are keyboard-operable buttons, the sky is static, and trees with more than twelve wishes use page controls. It does not change the tree, wish order or storage.
