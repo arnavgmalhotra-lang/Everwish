@@ -451,7 +451,7 @@ app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
   const wish = {
     id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
     ornament: w.ornament, message: w.message,
-    createdAt: w.createdAt, opened: true
+    createdAt: w.createdAt, opened: true, transcript: typeof w.transcript === 'string' ? w.transcript : ''
   };
   // A reply is private even when the original wish was made public.
   if (isWriter || isTreeOwner) {
@@ -469,6 +469,17 @@ app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
   catch (err) { wish.photoUnavailable = true; console.error('Photo lookup failed:', err.message); }
   res.set(NO_STORE).json({ wish });
 }));
+
+// Optional manually written accessibility transcript shares the wish's privacy.
+app.put('/api/trees/:code/wishes/:wid/transcript', photoWish, photoWriter, (req, res) => {
+  const text = req.body && req.body.transcript;
+  if (typeof text !== 'string' || text.length > 2000) return res.status(400).json({ error: 'Transcript must be text of at most 2000 characters.' });
+  const transcript = text.trim();
+  if (transcript) req.photoWish.transcript = transcript;
+  else delete req.photoWish.transcript;
+  save();
+  res.set(NO_STORE).json({ transcript });
+});
 
 const WISH_REACTIONS = ['', '❤️', '💛', '✨', '😊', '🥹'];
 app.put('/api/trees/:code/wishes/:wid/response', (req, res) => {

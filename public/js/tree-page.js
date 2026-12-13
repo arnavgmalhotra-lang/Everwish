@@ -443,8 +443,17 @@
             ${w.canManageVideo ? `<p class="small muted">Add one MP4 or WebM file up to 3 MB. It follows your wish’s privacy: public wishes make the video public after opening. Only share recordings with everyone’s permission.</p>
               <label class="field"><span class="label">Choose a video</span><input id="videoFile" type="file" accept="video/mp4,video/webm,.mp4,.webm"></label>
               <div class="response-actions"><button type="button" class="btn btn-primary btn-sm" id="videoSave">${w.hasVideo ? 'Replace video' : 'Upload video'}</button>${w.hasVideo ? '<button type="button" class="btn btn-ghost btn-sm" id="videoRemove">Remove video</button>' : ''}</div>
-              <p class="small muted">Browser codec support varies. No captions are generated; consider including a transcript in your written wish. On Render, uploads require Upstash.</p>` : ''}
+              <p class="small muted">Browser codec support varies. No captions are generated. Add a written transcript below if you wish. On Render, uploads require Upstash.</p>` : ''}
             <p id="videoStatus" class="small muted" aria-live="polite"></p>
+          </section>` : '';
+        const transcriptHtml = (w.canManageVoice || w.transcript) ? `
+          <section class="wish-transcript" aria-label="Media transcript">
+            <h3>Media transcript</h3>
+            ${w.transcript ? `<p class="transcript-text">${escapeHtml(w.transcript)}</p>` : '<p class="small muted">No transcript added yet.</p>'}
+            ${w.canManageVoice ? `<p class="small muted">Optionally write a transcript or description for your voice or video wish. It follows the wish’s privacy and opening rules, is not generated automatically, and remains if you replace or remove media.</p>
+              <label class="field"><span class="label">Transcript (up to 2,000 characters)</span><textarea id="transcriptInput" maxlength="2000" rows="5">${escapeHtml(w.transcript || '')}</textarea></label>
+              <button type="button" class="btn btn-ghost btn-sm" id="transcriptSave">Save transcript</button>
+              <p id="transcriptStatus" class="small muted" aria-live="polite"></p>` : ''}
           </section>` : '';
         const reactions = ['', '❤️', '💛', '✨', '😊', '🥹'];
         const responseHtml = hasPrivateAccess ? `
@@ -466,6 +475,7 @@
           ${photoHtml}
           ${voiceHtml}
           ${videoHtml}
+          ${transcriptHtml}
           ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
         modalBox.querySelector('.modal').setAttribute('aria-label', 'Wish from ' + w.from);
@@ -581,6 +591,19 @@
         }
         if (videoSave) videoSave.addEventListener('click', () => changeVideo(false));
         if (videoRemove) videoRemove.addEventListener('click', () => changeVideo(true));
+        const transcriptSave = modalBox.querySelector('#transcriptSave');
+        if (transcriptSave) transcriptSave.addEventListener('click', async () => {
+          const input = modalBox.querySelector('#transcriptInput'), status = modalBox.querySelector('#transcriptStatus');
+          transcriptSave.disabled = true; input.disabled = true; status.textContent = 'Saving…';
+          try {
+            await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/transcript`, { method: 'PUT', body: { transcript: input.value } });
+            if (backdrop !== modalBox) return;
+            toast(input.value.trim() ? 'Transcript saved' : 'Transcript removed'); close(); openWish(wid, sequence);
+          } catch (err) {
+            if (backdrop !== modalBox) return;
+            status.textContent = err.message || 'Could not save transcript.'; transcriptSave.disabled = false; input.disabled = false;
+          }
+        });
         const saveReply = modalBox.querySelector('#replySave');
         const removeReply = modalBox.querySelector('#replyClear');
         async function sendReply(remove) {
