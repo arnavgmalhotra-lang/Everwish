@@ -830,6 +830,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/app.js"></script>
 <script src="/js/chrome.js"></script>
 <script src="/js/wish-prompts.js"></script>
+<script src="/js/wish-drafts.js"></script>
 <script src="/js/voice-recorder.js"></script>
 <script src="/js/tree-sharing.js"></script>
 <script src="/js/dialog-focus.js"></script>

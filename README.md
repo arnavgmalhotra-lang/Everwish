@@ -186,3 +186,7 @@ The wish list uses keyboard-operable buttons as an alternative to selecting orna
 ### Accessible 3D view controls
 
 The tree page and gesture demo provide buttons to turn, tilt, zoom and reset the 3D view. Tab to a control and activate it with Enter or Space; the controls also work with touch and mouse. They do not require the camera, preserve the existing gesture and drag controls, and are hidden if WebGL is unavailable. The wish list remains available for opening ornaments without interacting with the 3D canvas.
+
+### Optional wish drafts
+
+In the wish composer, **Save draft on this device** explicitly stores the message, name, ornament and privacy choices in this browser's local storage, separately for each tree. Nothing is saved automatically or sent to the tree until the wish is submitted. Restore or discard a saved draft using the buttons in the composer; discarding does not erase writing currently in the form. A successful submission attempts to remove the saved draft. Clearing browser storage also removes drafts, and blocked or full storage prevents saving. Drafts are not encrypted: anyone with access to this browser or its local storage may be able to read them, so avoid saving sensitive text on shared devices.
