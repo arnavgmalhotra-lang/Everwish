@@ -31,6 +31,7 @@
   let page = 0;
   let view = '3d';
   try { view = localStorage.getItem('deco:treeview') || '3d'; } catch (e) {}
+  if (!['3d', 'art', 'constellation'].includes(view)) view = '3d';
   let glView = null;
   const cameraControls = TreeViewControls.attach(document.getElementById('cameraControls'), () => glView);
 
@@ -119,10 +120,17 @@
     renderPager(0);
   }
 
+  function drawConstellation() {
+    el.area.classList.remove('is-3d');
+    if (glView) { glView.destroy(); glView = null; }
+    WishConstellation.render(el.area, wishes.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), openWish);
+    renderPager(tree.wishCount);
+  }
+
   function renderPager(total) {
     const old = document.querySelector('.tree-pager');
     if (old) old.remove();
-    if (view !== 'art' || total <= PAGE_SIZE) return;
+    if (!['art', 'constellation'].includes(view) || total <= PAGE_SIZE) return;
     const nav = document.createElement('div');
     nav.className = 'tree-pager';
     nav.innerHTML = `
@@ -130,11 +138,11 @@
       <span class="pill">Page ${page + 1} of ${pageCount()}</span>
       <button class="chip-btn" id="nextPage" ${page >= pageCount() - 1 ? 'disabled' : ''}>Next 12 →</button>`;
     el.tools.insertAdjacentElement('afterend', nav);
-    nav.querySelector('#prevPage').onclick = () => { if (page > 0) { page--; drawArt(); } };
-    nav.querySelector('#nextPage').onclick = () => { if (page < pageCount() - 1) { page++; drawArt(); } };
+    nav.querySelector('#prevPage').onclick = () => { if (page > 0) { page--; draw(); } };
+    nav.querySelector('#nextPage').onclick = () => { if (page < pageCount() - 1) { page++; draw(); } };
   }
 
-  function draw() { if (view === '3d') draw3D(); else drawArt(); cameraControls.update(); }
+  function draw() { if (view === '3d') draw3D(); else if (view === 'constellation') drawConstellation(); else drawArt(); cameraControls.update(); }
 
   function renderCounts() {
     const n = tree ? tree.wishCount : 0;
@@ -738,10 +746,11 @@
     el.viewToggle.hidden = false;
     el.viewToggle.querySelectorAll('[data-view]').forEach(b => {
       b.classList.toggle('active', b.dataset.view === view);
+      b.setAttribute('aria-pressed', String(b.dataset.view === view));
       b.addEventListener('click', () => {
         view = b.dataset.view;
         try { localStorage.setItem('deco:treeview', view); } catch (e) {}
-        el.viewToggle.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x === b));
+        el.viewToggle.querySelectorAll('[data-view]').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
         draw();
       });
     });

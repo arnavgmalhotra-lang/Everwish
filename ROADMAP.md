@@ -1,8 +1,8 @@
 # Wishbough: 100-idea audit and proposed roadmap
 
-Snapshot based on repository and merged work through PR #17. This is a code/documentation audit, not proof that each feature has been tested in a real browser or deployed. The user’s descriptions remain the acceptance criteria; statuses are deliberately conservative.
+Snapshot based on repository and merged work through PR #17, plus the wish constellation implementation in this branch. This is a code/documentation audit, not proof that each feature has been tested in a real browser or deployed. The user’s descriptions remain the acceptance criteria; statuses are deliberately conservative.
 
-**Totals: 19 implemented; 37 partial; 44 not yet implemented. 81 ideas still need work.** Proposed plan: **10 phases**, not estimates of duration. A phase may need multiple pull requests.
+**Totals: 20 implemented; 37 partial; 43 not yet implemented. 80 ideas still need work.** Proposed plan: **10 phases**, not estimates of duration. A phase may need multiple pull requests.
 
 **Implemented** = core requested functionality exists, subject to testing and limits. **Partial** = related capability exists but misses part of the stated idea. **Not yet** = no meaningful implementation found. Partial ideas count as remaining; this is not a claim that all implemented work is polished.
 
@@ -11,12 +11,12 @@ Snapshot based on repository and merged work through PR #17. This is a code/docu
 - Custom opening dates (#31): implemented, midnight UTC for scheduled trees.
 - Voice wishes (#11): implemented, 30-second recording / 2 MiB upload cap.
 - Birthday trees (#21): implemented.
-- Wish constellation (#93): not yet; proposed phase 1.
+- Wish constellation (#93): implemented as a static, paginated view, subject to real-browser testing.
 - Downloadable keepsakes (#78): partial; individual text keepsakes exist, bulk/media export remains for phase 1.
 
 ## Proposed remaining phases
 
-1. **Wish constellation and keepsakes** — 3 ideas: #78, #93, #96.
+1. **Wish constellation and keepsakes** — 2 remaining ideas: #78, #96.
 2. **Owner safety, moderation and privacy** — 9 ideas: #71, #72, #73, #74, #75, #76, #77, #79, #80.
 3. **Accessibility, comfort and performance** — 8 ideas: #81, #83, #84, #85, #86, #87, #88, #89.
 4. **Personalization and visual identity** — 8 ideas: #1, #2, #4, #5, #6, #8, #9, #10.
@@ -125,7 +125,7 @@ Phases group work for planning, not locked commitments. Phase 1 reflects the req
 | 90 | Simple tree view | Implemented | An illustration view and WebGL fallback are available. | — |
 | 91 | A Wishbough mascot | Not yet | No guiding mascot. | 10 |
 | 92 | Branch notes | Not yet | No shared branch-note feature. | 10 |
-| 93 | Wish constellation | Not yet | No star/constellation wish view. | 1 |
+| 93 | Wish constellation | Implemented | Paginated connected-star view; wish privacy and opening rules remain unchanged. | — |
 | 94 | Memory map | Not yet | No opt-in location-based wish map. | 8 |
 | 95 | The kindness garden | Not yet | No growing-flower alternative to ornaments. | 10 |
 | 96 | Wishbough postcards | Not yet | No downloadable digital postcard. | 1 |

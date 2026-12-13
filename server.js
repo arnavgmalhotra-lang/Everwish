@@ -839,6 +839,7 @@ function renderTreePage(tree, wishes, openNow) {
     <div class="view-toggle" id="viewToggle" hidden>
       <button class="tab active" data-view="3d">3D tree</button>
       <button class="tab" data-view="art">View ornaments</button>
+      <button class="tab" data-view="constellation">Wish constellation</button>
     </div>
     <div class="tree-area" id="treeArea"></div>
     <div class="camera-controls" id="cameraControls" role="group" aria-label="3D tree view controls" hidden>
@@ -889,6 +890,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/tree-sharing.js"></script>
 <script src="/js/dialog-focus.js"></script>
 <script src="/js/tree-view-controls.js"></script>
+<script src="/js/wish-constellation.js"></script>
 <script src="/js/tree-page.js"></script>
 </body>
 </html>`;

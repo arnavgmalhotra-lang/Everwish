@@ -217,3 +217,7 @@ A wish sender can add, edit or clear an optional written transcript or descripti
 ### Text keepsakes
 
 When a wish is available to read, its viewer can download a plain-text keepsake containing the sender label and wish text; a media transcript can optionally be included. The download is assembled in the browser from that already-readable wish. It does not include photos, video, audio, private owner replies, device tokens or other wishes, and does not change who can view the wish online. A downloaded file can be read by anyone with access to it, so store and share it carefully. Downloading one wish is not a complete backup of a tree or its attachments.
+
+### Wish constellation
+
+On a tree page, choose **Wish constellation** to see wishes as connected stars. Select a star to open the same wish viewer and apply the same privacy and opening rules; the sky shows only the sender labels already visible in the wish list, never sealed message text. Stars are keyboard-operable buttons, the sky is static, and trees with more than twelve wishes use page controls. It does not change the tree, wish order or storage.
