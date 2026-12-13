@@ -140,6 +140,10 @@
       <p class="muted small" style="margin-bottom:8px">Pick an ornament, write something warm. It stays sealed until Dec 25.</p>
       <span class="label" style="margin:14px 0 2px">Choose an ornament</span>
       <div class="picker" id="ornPicker"></div>
+      <div class="wish-inspiration">
+        <div><b>A little inspiration</b><p class="small muted" id="wishPrompt" aria-live="polite">Stuck on what to say? Try a thoughtful prompt.</p></div>
+        <button type="button" class="chip-btn" id="wishPromptNext">Show me a prompt</button>
+      </div>
       <label class="field">
         <span class="label">Your wish for ${tree ? escapeHtml(tree.owner) : 'them'}</span>
         <textarea id="wishMsg" maxlength="500" placeholder="Wishing you a holiday full of good company and little joys…"></textarea>
@@ -165,6 +169,7 @@
         picker.querySelectorAll('.pick').forEach(p => p.classList.toggle('selected', p === b));
       });
       const msg = backdrop.querySelector('#wishMsg');
+      WishPrompts.attach(backdrop.querySelector('#wishPromptNext'), backdrop.querySelector('#wishPrompt'));
       const fromEl = backdrop.querySelector('#wishFrom');
       try { fromEl.value = localStorage.getItem('deco:name') || ''; } catch (e) {}
       const count = backdrop.querySelector('#wishCountChars');

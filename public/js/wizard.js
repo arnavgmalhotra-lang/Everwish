@@ -1,4 +1,4 @@
-/* Deco My Tree — 5-step create wizard.
+/* Wishbough — 5-step create wizard.
    Steps: 1 name · 2 tree name · 3 style · 4 topper · 5 background → share */
 (function () {
   'use strict';
@@ -392,7 +392,7 @@
     window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(shareUrl), '_blank', 'noopener');
   });
   $('nativeBtn').addEventListener('click', async () => {
-    try { await navigator.share({ title: 'Deco My Tree', text: shareText(), url: shareUrl }); } catch (e) {}
+    try { await navigator.share({ title: 'Wishbough', text: shareText(), url: shareUrl }); } catch (e) {}
   });
 
   /* ───────────────────────── navigation ───────────────────────── */

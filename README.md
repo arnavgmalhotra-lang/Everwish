@@ -142,3 +142,7 @@ The hand-tracking runtime and model are served from the `@mediapipe/hands` npm d
 ### Mobile use
 
 The site adapts its navigation, forms, tree pages and creation wizard to smaller screens. On touch devices, drag a 3D tree to turn it and use two fingers to pinch-zoom; scroll the page outside the tree. Camera gestures require browser permission and an HTTPS connection on mobile too.
+
+### Wishbough identity and wish inspiration
+
+Wishbough has its own visual identity and optional writing prompts in the wish composer. Prompts are displayed locally as inspiration; cycling through them never replaces the visitor's draft or sends it anywhere. Existing trees, wish data, links and browser storage keys are unchanged by the rebrand.

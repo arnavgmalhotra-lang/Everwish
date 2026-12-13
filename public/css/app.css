@@ -1029,3 +1029,48 @@ a { color: var(--accent); }
   .hero h1 { font-size: 2.2rem; }
   .picker-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Wishbough: an ink-and-rose palette, with the existing 3D trees as the focus. */
+html:not([data-theme="light"]) {
+  --bg-0: #170f20; --bg-1: #24132b;
+  --ink: #fff4ed; --ink-soft: #e3d2d6; --muted: #ba9fac;
+  --surface: rgba(68, 40, 66, .62); --surface-2: rgba(255, 236, 233, .08);
+  --surface-solid: #2d1a31;
+  --card: linear-gradient(150deg, rgba(255, 231, 229, .1), rgba(255, 231, 229, .035));
+  --line: rgba(255, 226, 216, .14); --line-strong: rgba(255, 226, 216, .25);
+  --accent: #ffc6b5; --accent-ink: #341929; --accent-deep: #d79188;
+  --berry: #ffb4a3; --berry-grad: linear-gradient(135deg, #ffd4ba, #f2a592 65%, #df827f);
+  --gold: #f4d497; --gold-soft: #ffe8bd;
+  --pine-grad: linear-gradient(145deg, #956e9e, #674274 58%, #482f57);
+  --glow-a: rgba(177, 109, 149, .3); --glow-b: rgba(98, 78, 160, .23); --glow-c: rgba(219, 154, 112, .15);
+  --ring: rgba(255, 190, 177, .4);
+}
+html[data-theme="light"] {
+  --bg-0: #f8f0eb; --bg-1: #fff8f2; --ink: #382334; --ink-soft: #644d5d; --muted: #806b79;
+  --surface: rgba(255, 250, 246, .86); --surface-2: rgba(113, 70, 95, .07); --surface-solid: #fffaf6;
+  --line: rgba(79, 43, 68, .15); --line-strong: rgba(79, 43, 68, .26);
+  --accent: #86495f; --accent-ink: #fff9f7; --accent-deep: #81405a;
+  --berry: #a94858; --berry-grad: linear-gradient(135deg, #f8c3ac, #e99089);
+  --gold: #90621d; --gold-soft: #72470e;
+  --pine-grad: linear-gradient(145deg, #a17cab, #795283 60%, #5d386b);
+  --glow-a: rgba(219, 156, 180, .28); --glow-b: rgba(171, 151, 206, .2); --glow-c: rgba(240, 196, 160, .22);
+  --ring: rgba(134, 73, 95, .3);
+}
+.brand { letter-spacing: -.035em; font-size: 1.28rem; }
+.brand-mark { border-radius: 50%; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 24px rgba(21, 6, 31, .25); }
+.brand-mark svg { width: 25px; height: 25px; }
+.drawer { background: linear-gradient(180deg, #3b2441, #211528 65%, #170f20); }
+.hero { gap: clamp(28px, 5vw, 72px); }
+.hero h1 { letter-spacing: -.045em; line-height: 1.02; }
+.hero .eyebrow { letter-spacing: .11em; }
+.hero .stage-3d { border-radius: 46% 46% 28px 28px; background: radial-gradient(ellipse at 50% 38%, rgba(208, 144, 163, .22), transparent 62%), linear-gradient(160deg, rgba(255, 226, 222, .08), rgba(48, 22, 52, .12)); }
+.hero-signature { display: flex; align-items: center; gap: 13px; max-width: 440px; margin-top: 24px; padding: 15px 18px; border-left: 2px solid var(--gold); border-radius: 0 16px 16px 0; background: var(--surface-2); color: var(--ink-soft); text-align: left; }
+.hero-signature > span { color: var(--gold); font-size: 1.8rem; line-height: 1; }
+.hero-signature p { margin: 0; font-size: .84rem; line-height: 1.5; }
+.hero-signature b { color: var(--ink); }
+.wish-inspiration { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); border-radius: 16px; }
+.wish-inspiration > div { flex: 1 1 200px; }
+.wish-inspiration p { margin: 4px 0 0; }
+.wish-inspiration .chip-btn { min-height: 44px; }
+@media (max-width: 940px) { .hero-signature { margin-inline: auto; } }
+@media (max-width: 600px) { .hero .stage-3d { border-radius: 38% 38% 24px 24px; } .hero-signature { margin-top: 20px; } }

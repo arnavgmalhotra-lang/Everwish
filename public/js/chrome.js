@@ -1,10 +1,10 @@
-/* Deco My Tree — shared header + footer chrome, injected on every page */
+/* Wishbough — shared header + footer chrome, injected on every page */
 (function () {
   'use strict';
 
   function brandMark() {
     return `<span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6l3.5 5h-1.9l3 4.3h-2.3l3.6 5.3H6.1l3.6-5.3H7.4l3-4.3H8.5z" fill="#EAF7EE" stroke="#0E3A26" stroke-width="1"/><rect x="11" y="17.4" width="2" height="3.4" rx=".6" fill="#B98A4E"/></svg>
+      <svg viewBox="0 0 32 32" fill="none"><path d="M7 25C12 22 17 17 24 7M15 19c-5-.3-7-3.3-7-6 3.5 0 6 1.4 7.5 4.5M19 14c.2-4 3-6 6-6 0 3-1.4 5.4-4.5 7M11.5 22c-.5-3.3-3-4.8-5.5-4.5.4 2.7 2 4.6 5 5.5" stroke="#FFF4E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 18l.8 2.1L28 21l-2.2.8L25 24l-.8-2.2L22 21l2.2-.9z" fill="#FFD38F"/></svg>
     </span>`;
   }
 
@@ -13,7 +13,7 @@
       `<a class="link" href="${href}" ${active === key ? 'style="color:var(--ink)"' : ''}>${label}</a>`;
     return `
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Deco My Tree — home">${brandMark()}<span class="brand-name">Deco My Tree</span><span class="brand-short" aria-hidden="true">Deco</span></a>
+      <a class="brand" href="/" aria-label="Wishbough — home">${brandMark()}<span class="brand-name">Wishbough</span><span class="brand-short" aria-hidden="true">Wish</span></a>
       <nav class="topnav">
         ${link('/#how', 'How it works', 'how')}
         ${link('/top', 'Leaderboard', 'top')}
@@ -42,7 +42,7 @@
         <a href="/feedback">Feedback</a>
         <a href="/admin" class="footer-admin">Admin</a>
       </div>
-      <p class="fine">Deco My Tree · A free tree your friends decorate with wishes · Wishes open Dec 25</p>
+      <p class="fine">Wishbough · A free tree your friends decorate with wishes · Wishes open Dec 25</p>
     </footer>`;
   }
 
