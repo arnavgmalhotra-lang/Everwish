@@ -194,3 +194,7 @@ In the wish composer, **Save draft on this device** explicitly stores the messag
 ### Find wishes
 
 Use the sender search, availability filter and ordering controls above the wish list to navigate larger trees. Search uses only the sender labels already displayed on the page (anonymous senders remain anonymous; your own wish is labeled “You”). “Available to me” follows your current permissions, including opening rules; it does not unlock wishes. The controls filter the list in your browser and do not alter the 3D tree or the stored order. No search is sent to the server.
+
+### Occasion-specific writing inspiration
+
+The wish composer suggests a prompt collection matching the tree's occasion, with optional collections for birthdays, anniversaries, graduations, friendship, Christmas, other celebrations and everyday wishes. Visitors can switch collections and cycle through questions. Prompts are optional, run locally, and never insert or replace text in a wish.

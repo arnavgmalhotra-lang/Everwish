@@ -218,6 +218,7 @@
       <div class="picker" id="ornPicker"></div>
       <div class="wish-inspiration">
         <div><b>A little inspiration</b><p class="small muted" id="wishPrompt" aria-live="polite">Stuck on what to say? Try a thoughtful prompt.</p></div>
+        <label class="field"><span class="label">Prompt collection</span><select id="wishPromptCollection"><option value="general">Everyday</option><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="graduation">Graduation</option><option value="friendship">Friendship</option><option value="christmas">Christmas</option><option value="other">Celebration</option></select></label>
         <button type="button" class="chip-btn" id="wishPromptNext">Show me a prompt</button>
       </div>
       <label class="field">
@@ -251,7 +252,7 @@
         picker.querySelectorAll('.pick').forEach(p => p.classList.toggle('selected', p === b));
       });
       const msg = backdrop.querySelector('#wishMsg');
-      WishPrompts.attach(backdrop.querySelector('#wishPromptNext'), backdrop.querySelector('#wishPrompt'));
+      WishPrompts.attach(modalBox.querySelector('#wishPromptNext'), modalBox.querySelector('#wishPrompt'), { select: modalBox.querySelector('#wishPromptCollection'), occasion: tree && tree.occasion });
       const fromEl = backdrop.querySelector('#wishFrom');
       try { fromEl.value = localStorage.getItem('deco:name') || ''; } catch (e) {}
       const count = modalBox.querySelector('#wishCountChars');
