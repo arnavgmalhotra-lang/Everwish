@@ -25,9 +25,6 @@
   const isKnown = document.body.dataset.known === '1';
   const code = document.body.dataset.code;
   let isOwner = isKnown && (mine(code) || !!(boot.tree && boot.tree.isOwner));
-  const PEEK_KEY = 'deco:peek';
-  let peek = false;
-  try { peek = localStorage.getItem(PEEK_KEY) === '1'; } catch (e) {}
 
   let tree = boot.tree || null;
   let wishes = boot.wishes || [];
@@ -35,6 +32,41 @@
   let view = '3d';
   try { view = localStorage.getItem('deco:treeview') || '3d'; } catch (e) {}
   let glView = null;
+
+  function openLabel() {
+    if (!tree || !tree.scheduledOpening) return 'Dec 25';
+    return new Date(tree.openDate + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + ' (UTC)';
+  }
+  let boundaryRefresh = false;
+  function renderOpening() {
+    if (!tree) return;
+    const label = openLabel();
+    const pill = document.getElementById('openPill');
+    const hint = document.getElementById('sealedHint');
+    const countdown = document.getElementById('treeCountdown');
+    const reveal = document.getElementById('revealWishes');
+    const calendar = document.getElementById('openingCalendar');
+    if (pill) pill.textContent = wishesOpen ? 'wishes open' : 'opens ' + label;
+    if (hint) hint.textContent = wishesOpen ? 'Tap an ornament to read any wish available to you.' : 'Sealed until ' + label + ' — you can see who sent each one, not what it says.';
+    if (el.sub && tree.scheduledOpening) el.sub.textContent = wishesOpen ? 'Your wishes are ready to open.' : 'Hang an ornament with a wish. Wishes open ' + label + '.';
+    if (reveal) reveal.hidden = !(isOwner && wishesOpen && wishes.some(w => w.opened));
+    if (calendar) calendar.hidden = !tree.scheduledOpening || wishesOpen;
+    if (!countdown) return;
+    countdown.hidden = !tree.scheduledOpening || wishesOpen;
+    if (countdown.hidden) return;
+    const remaining = Date.parse(tree.openDate + 'T00:00:00Z') - Date.now();
+    if (remaining <= 0) {
+      countdown.textContent = 'Opening time has arrived — checking your tree…';
+      if (!boundaryRefresh) {
+        boundaryRefresh = true;
+        reload().finally(() => { boundaryRefresh = false; });
+      }
+      return;
+    }
+    const mins = Math.ceil(remaining / 60000);
+    const days = Math.floor(mins / 1440), hours = Math.floor(mins % 1440 / 60), minutes = mins % 60;
+    countdown.textContent = (days ? days + 'd ' : '') + hours + 'h ' + minutes + 'm until opening · midnight UTC';
+  }
 
   const PAGE_SIZE = 12;
   const pageCount = () => Math.max(1, Math.ceil((tree ? tree.wishCount : 0) / PAGE_SIZE));
@@ -93,10 +125,10 @@
   function renderSealedList() {
     const items = wishes.map(w => {
       const mineWish = w.preview != null;
-      const openWishNow = w.opened || wishesOpen;
-      return `<li class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : 'Sealed until Dec 25'}">
+      const openWishNow = w.opened;
+      return `<li class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
         ${DecoArt.ornamentSVG(w.ornament)}
-        <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">${mineWish ? '· your wish' : openWishNow ? '· open · read it' : '· sealed'}</span></span>
+        <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">${mineWish ? '· your wish' : openWishNow ? '· open · read it' : wishesOpen ? '· private' : '· sealed'}</span></span>
       </li>`;
     }).join('');
     el.sealedList.innerHTML = items || '<li class="muted" style="list-style:none;font-weight:700">No ornaments yet. Be the first friend to hang a wish!</li>';
@@ -137,7 +169,7 @@
     const suggested = DecoArt.ornamentIds[Math.floor(Math.random() * DecoArt.ornamentIds.length)];
     const html = `
       <h2>Hang a wish</h2>
-      <p class="muted small" style="margin-bottom:8px">Pick an ornament, write something warm. It stays sealed until Dec 25.</p>
+      <p class="muted small" style="margin-bottom:8px">Pick an ornament, write something warm. It stays sealed until ${escapeHtml(openLabel())}.</p>
       <span class="label" style="margin:14px 0 2px">Choose an ornament</span>
       <div class="picker" id="ornPicker"></div>
       <div class="wish-inspiration">
@@ -147,7 +179,7 @@
       <label class="field">
         <span class="label">Your wish for ${tree ? escapeHtml(tree.owner) : 'them'}</span>
         <textarea id="wishMsg" maxlength="500" placeholder="Wishing you a holiday full of good company and little joys…"></textarea>
-        <span class="counter"><span>Only they will read it on Dec 25</span><span id="wishCountChars">0/500</span></span>
+        <span class="counter"><span>Opens ${escapeHtml(openLabel())} · you can still read your own wish</span><span id="wishCountChars">0/500</span></span>
       </label>
       <label class="field">
         <span class="label">Your name</span>
@@ -226,7 +258,7 @@
   }
 
   /* ------------------------------- open a wish ----------------------------- */
-  async function openWish(wid) {
+  async function openWish(wid, sequence) {
     if (!wid) return;
     const local = wishes.find(w => w.id === wid);
     const mineWish = local && local.preview != null;
@@ -235,28 +267,24 @@
       <p class="muted" id="wishBodyLine">Opening…</p></div>`, async close => {
       const body = backdrop.querySelector('#wishBodyLine');
       try {
-        const d = await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}${peek ? '?peek=1' : ''}`);
+        const d = await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}`);
         const w = d.wish;
         backdrop.querySelector('.wish-view').innerHTML = `
           <div class="big-orn">${DecoArt.ornamentSVG(w.ornament)}</div>
           <h2 style="margin-top:6px">From ${escapeHtml(w.from)}</h2>
-          ${w.demo ? '<p class="badge small" style="background:rgba(245,206,134,.14);color:var(--gold)">Demo peek — on a real tree this stays sealed until Dec 25</p>' : ''}
           <p class="wish-msg">${escapeHtml(w.message).replace(/\n/g, '<br>')}</p>
-          <p class="small muted">Hung with love · ${wishesOpen ? 'wishing you a merry 25th' : 'opens Dec 25'}</p>`;
+          <p class="small muted">Hung with love · ${wishesOpen ? 'opened with love' : 'opens ' + escapeHtml(openLabel())}</p>
+          ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
+        const nextWish = backdrop.querySelector('#nextWish');
+        if (nextWish) nextWish.addEventListener('click', () => { close(); openWish(sequence[0], sequence.slice(1)); });
       } catch (err) {
-        if (err.status === 403) {
+        if (err.status === 403 && err.data && err.data.sealed === false) {
+          body.textContent = 'This wish is private to the tree owner and its sender.';
+        } else if (err.status === 403) {
           body.outerHTML = `
-            <div class="badge-sealed">SEALED<br>UNTIL<br>DEC 25</div>
-            <p style="font-weight:700;color:var(--ink-soft)">This wish from <b>${escapeHtml(err.data && err.data.from ? err.data.from : 'a friend')}</b> is sealed until opening day.</p>
-            <p class="small muted">Only the person who wrote it can read it before then.</p>
-            <button class="btn btn-ghost btn-sm" id="peekBtn" style="margin-top:8px">Demo: peek inside</button>`;
-          const pb = backdrop.querySelector('#peekBtn');
-          if (pb) pb.addEventListener('click', () => {
-            peek = true;
-            try { localStorage.setItem(PEEK_KEY, '1'); } catch (e) {}
-            close();
-            openWish(wid);
-          });
+            <div class="badge-sealed">SEALED<br>UNTIL<br>OPENING</div>
+            <p style="font-weight:700;color:var(--ink-soft)">This wish from <b>${escapeHtml(err.data && err.data.from ? err.data.from : 'a friend')}</b> is sealed until ${escapeHtml(openLabel())}.</p>
+            <p class="small muted">Only the person who wrote it can read it before then.</p>`;
         } else {
           body.textContent = err.message || 'This wish could not be opened.';
         }
@@ -266,6 +294,23 @@
 
   /* -------------------------------- actions -------------------------------- */
   el.hangBtn.addEventListener('click', openHang);
+  const calendarButton = document.getElementById('openingCalendar');
+  if (calendarButton) calendarButton.addEventListener('click', () => {
+    if (!tree || !tree.scheduledOpening) return;
+    const start = new Date(tree.openDate + 'T00:00:00Z');
+    const stamp = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const uid = encodeURIComponent(code) + '-' + start.getTime() + '@wishbough';
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wishbough//Opening//EN', 'BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(start), 'DTEND:' + stamp(new Date(start.getTime() + 1800000)), 'SUMMARY:Your Wishbough wishes open', 'BEGIN:VALARM', 'TRIGGER:-PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Your wishes are ready', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+    const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'wishbough-opening.ics'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Calendar file downloaded — import it to set a reminder.');
+  });
+  const revealButton = document.getElementById('revealWishes');
+  if (revealButton) revealButton.addEventListener('click', () => {
+    const readable = wishes.filter(w => w.opened).map(w => w.id);
+    if (readable.length) openWish(readable[0], readable.slice(1));
+  });
 
   el.shareBtn.addEventListener('click', async () => {
     const ok = await DM.copy(location.origin + '/t/' + code);
@@ -344,10 +389,11 @@
       wishesOpen = !!d.open;
       if (d.tree.isOwner) { isOwner = true; el.redecorateBtn.hidden = false; }
       el.title.textContent = tree.name;
-      el.eyebrow.textContent = 'A tree by ' + tree.owner;
+      const names = { birthday: 'birthday', anniversary: 'anniversary', graduation: 'graduation', friendship: 'friendship', other: 'celebration', christmas: 'Christmas' };
+      el.eyebrow.textContent = 'A ' + (names[tree.occasion] || 'Christmas') + ' tree by ' + tree.owner;
       el.note.textContent = tree.note ? '“' + tree.note + '”' : '';
       el.note.hidden = !tree.note;
-      renderCounts(); renderSealedList(); applyHangState();
+      renderCounts(); renderSealedList(); applyHangState(); renderOpening();
       if (glView && !glView.fallback) glView.setWishes(wishes.slice(0, 20).map(w => ({ id: w.id, ornament: w.ornament })));
       else draw();
     } catch (e) {
@@ -359,6 +405,7 @@
   el.tools.hidden = false;
   el.redecorateBtn.hidden = !isOwner;
   renderCounts(); renderSealedList();
-  draw(); applyHangState();
+  draw(); applyHangState(); renderOpening();
+  setInterval(renderOpening, 60000);
   if (location.hash === '#hang' && !wishes.some(w => w.preview != null)) setTimeout(openHang, 250);
 })();

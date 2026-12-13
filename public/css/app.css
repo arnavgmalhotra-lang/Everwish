@@ -1074,3 +1074,6 @@ html[data-theme="light"] {
 .wish-inspiration .chip-btn { min-height: 44px; }
 @media (max-width: 940px) { .hero-signature { margin-inline: auto; } }
 @media (max-width: 600px) { .hero .stage-3d { border-radius: 38% 38% 24px 24px; } .hero-signature { margin-top: 20px; } }
+
+.tree-countdown { margin: 4px 0 12px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--gold); font-size: .86rem; font-weight: 800; text-align: center; }
+.tree-countdown[hidden], #revealWishes[hidden], #openingCalendar[hidden] { display: none !important; }

@@ -146,3 +146,9 @@ The site adapts its navigation, forms, tree pages and creation wizard to smaller
 ### Wishbough identity and wish inspiration
 
 Wishbough has its own visual identity and optional writing prompts in the wish composer. Prompts are displayed locally as inspiration; cycling through them never replaces the visitor's draft or sends it anywhere. Existing trees, wish data, links and browser storage keys are unchanged by the rebrand.
+
+### Occasions and scheduled openings
+
+When creating a new tree, choose an occasion and an opening date. Scheduled wishes open at **00:00 UTC** on that date (which can fall on the previous evening in some time zones). The date is fixed when the tree is created; choose today for an immediately open tree. A countdown and downloadable calendar event are shown before opening, and the owner can then open available wishes one by one. The writer can still read their own wish before the opening; other private wishes remain restricted to their writer and the owner after opening. An admin can override the schedule. The calendar file must be imported into a calendar app; it is not a push notification.
+
+Existing trees keep their earlier opening and owner-access behavior. Trees created by older API clients without an opening date also use the legacy behavior. Scheduled trees do not unlock through the public early-open endpoint or the legacy wish-count threshold. The old Christmas-only reminder card is not shown for scheduled trees.

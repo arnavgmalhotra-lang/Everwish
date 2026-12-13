@@ -579,3 +579,8 @@
 
 .wiz-top .wiz-music { grid-column: 3; grid-row: 1; position: static; width: 44px; height: 44px; }
 .wiz-top .wiz-close { grid-column: 4; grid-row: 1; }
+
+.opening-options { width: min(560px, 100%); margin: 16px auto 0; display: grid; gap: 6px; }
+.opening-options label { font-weight: 800; color: var(--ink-soft); font-size: .88rem; }
+.opening-options input, .opening-options select { width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-solid); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 16px; }
+.opening-options p { font-size: .77rem; color: var(--muted); margin: 2px 0 0; }

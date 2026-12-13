@@ -54,8 +54,18 @@
     style: 'forest',
     topper: 'star',
     scene: 'classic',
-    code: null
+    code: null,
+    openDate: '', occasion: 'christmas'
   };
+
+  const todayUTC = new Date().toISOString().slice(0, 10);
+  let christmas = todayUTC.slice(0, 4) + '-12-25';
+  if (christmas < todayUTC) christmas = (Number(todayUTC.slice(0, 4)) + 1) + '-12-25';
+  $('treeOpenDate').min = todayUTC;
+  $('treeOpenDate').value = christmas;
+  state.openDate = christmas;
+  $('treeOpenDate').addEventListener('change', e => { state.openDate = e.target.value; });
+  $('treeOccasion').addEventListener('change', e => { state.occasion = e.target.value; });
 
   const TOTAL_STEPS = 5; // steps 0..4 answer questions; 5 is the share screen
 
@@ -94,7 +104,7 @@
     { kicker: 'New tree', title: 'Name your tree', sub: 'Something your friends will recognise.', cta: 'Next' },
     { kicker: 'New tree', title: 'Choose your tree', sub: 'You can change it later in tree settings.', cta: 'Next' },
     { kicker: 'New tree', title: 'Choose a tree topper', sub: 'The finishing touch.', cta: 'Next' },
-    { kicker: 'Almost there', title: 'Pick a background', sub: 'Just for the mood — your tree stays the same.', cta: 'Save my tree' },
+    { kicker: 'Almost there', title: 'Make it your occasion', sub: 'Pick a background and choose when your wishes open.', cta: 'Save my tree' },
     { kicker: 'Your tree is ready', title: 'Share your link', sub: 'Anyone with this link can hang a wish.', cta: null }
   ];
 
@@ -210,8 +220,8 @@
       el.next.textContent = c.cta;
       el.next.disabled = false;
       el.hint.textContent = state.step === 4
-        ? 'Free · wishes open Dec 25 · share one link'
-        : 'Free · no sign-up · wishes open Dec 25';
+        ? 'Choose an occasion and opening date · share one link'
+        : 'Free · no sign-up · choose your opening date';
     }
 
     el.back.disabled = state.step === 0;
@@ -333,16 +343,19 @@
   /* ───────────────────────── create ───────────────────────── */
 
   async function createTree() {
+    if (!$('treeOpenDate').value || !$('treeOpenDate').checkValidity()) { $('treeOpenDate').reportValidity(); return; }
+    state.openDate = $('treeOpenDate').value;
     el.next.disabled = true;
     el.next.textContent = 'Planting your tree…';
     try {
       const d = await api('/trees', {
         method: 'POST',
         body: {
-          name: state.name.trim() || (state.owner.trim() ? state.owner.trim() + "'s tree" : 'My Christmas tree'),
+          name: state.name.trim() || (state.owner.trim() ? state.owner.trim() + "'s tree" : 'My wish tree'),
           style: state.style,
           topper: state.topper,
           owner: state.owner.trim(),
+          openDate: state.openDate, occasion: state.occasion,
           ownerToken: DM.deviceToken()
         }
       });
@@ -367,6 +380,7 @@
     if (navigator.share) $('nativeBtn').hidden = false;
 
     state.name = tree.name;
+    state.openDate = tree.openDate;
     el.name.value = tree.name;
     el.nameCount.textContent = tree.name.length + ' / 40';
     go(5);
@@ -376,7 +390,7 @@
   }
 
   const shareText = () =>
-    'Decorate my Christmas tree "' + (state.name || 'my tree') + '" — hang an ornament with a wish. It opens on Dec 25 🎄';
+    'Add a wish to my Wishbough tree "' + (state.name || 'my tree') + '". It opens on ' + state.openDate + ' (UTC) ✨';
 
   $('copyBtn').addEventListener('click', async () => {
     const ok = await copy(shareUrl);
