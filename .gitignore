@@ -5,3 +5,6 @@ node_modules/
 
 # User-uploaded wish photos (not part of the source repository)
 data/wish-photos/
+
+# User-uploaded voice wishes
+data/wish-voices/

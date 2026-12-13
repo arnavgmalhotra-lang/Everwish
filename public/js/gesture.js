@@ -29,7 +29,7 @@
 
   const tree = GL3D.createTree(canvas, {
     style: 'midnight', topper: 'northstar', wishes,
-    dist: 8.6, interactive: true, autoRotate: true, autoRotateSpeed: 0.1
+    dist: 8.6, interactive: true, autoRotate: true, autoRotateSpeed: 0.22
   });
 
   function refresh() {
