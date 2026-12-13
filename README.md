@@ -198,3 +198,7 @@ Use the sender search, availability filter and ordering controls above the wish 
 ### Occasion-specific writing inspiration
 
 The wish composer suggests a prompt collection matching the tree's occasion, with optional collections for birthdays, anniversaries, graduations, friendship, Christmas, other celebrations and everyday wishes. Visitors can switch collections and cycle through questions. Prompts are optional, run locally, and never insert or replace text in a wish.
+
+### Preview a wish
+
+Before hanging a wish, use **Preview wish** to review the ornament, displayed sender name, message and visibility. The preview stays in the browser, updates as you edit and does not save or send the wish. Public wishes can be read by other visitors after opening; private wishes cannot. The sender and tree owner's access follows the existing opening rules. Photos and voice messages attached later inherit the wish's visibility.
