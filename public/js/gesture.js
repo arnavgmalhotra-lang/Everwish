@@ -32,6 +32,11 @@
     dist: 8.6, interactive: true, autoRotate: true, autoRotateSpeed: 0.22
   });
 
+  if (window.TreeViewControls) {
+    const controls = TreeViewControls.attach(document.getElementById('cameraControls'), () => tree);
+    controls.update();
+  }
+
   function refresh() {
     tree.setWishes(wishes);
     ornCountEl.textContent = wishes.length + ' ' + (wishes.length === 1 ? 'ornament' : 'ornaments');

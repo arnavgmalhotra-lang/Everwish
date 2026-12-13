@@ -32,6 +32,7 @@
   let view = '3d';
   try { view = localStorage.getItem('deco:treeview') || '3d'; } catch (e) {}
   let glView = null;
+  const cameraControls = TreeViewControls.attach(document.getElementById('cameraControls'), () => glView);
 
   function openLabel() {
     if (!tree || !tree.scheduledOpening) return 'Dec 25';
@@ -133,7 +134,7 @@
     nav.querySelector('#nextPage').onclick = () => { if (page < pageCount() - 1) { page++; drawArt(); } };
   }
 
-  function draw() { if (view === '3d') draw3D(); else drawArt(); }
+  function draw() { if (view === '3d') draw3D(); else drawArt(); cameraControls.update(); }
 
   function renderCounts() {
     const n = tree ? tree.wishCount : 0;

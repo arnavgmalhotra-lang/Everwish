@@ -796,6 +796,16 @@ function renderTreePage(tree, wishes, openNow) {
       <button class="tab" data-view="art">View ornaments</button>
     </div>
     <div class="tree-area" id="treeArea"></div>
+    <div class="camera-controls" id="cameraControls" role="group" aria-label="3D tree view controls" hidden>
+  <span class="small muted camera-controls-label">3D view controls</span>
+  <button type="button" class="chip-btn" data-camera-action="left" aria-label="Turn tree left">← Turn</button>
+  <button type="button" class="chip-btn" data-camera-action="right" aria-label="Turn tree right">Turn →</button>
+  <button type="button" class="chip-btn" data-camera-action="up" aria-label="Tilt view up">↑ Tilt</button>
+  <button type="button" class="chip-btn" data-camera-action="down" aria-label="Tilt view down">↓ Tilt</button>
+  <button type="button" class="chip-btn" data-camera-action="in" aria-label="Zoom in">+ Zoom</button>
+  <button type="button" class="chip-btn" data-camera-action="out" aria-label="Zoom out">− Zoom</button>
+  <button type="button" class="chip-btn" data-camera-action="reset">Reset view</button>
+</div>
     <div class="tree-tools" id="treeTools" hidden>
       <button class="btn btn-primary" id="hangBtn">Hang a wish</button>
       <button class="btn btn-gold" id="revealWishes" hidden>Open wishes one by one</button>
@@ -823,6 +833,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/voice-recorder.js"></script>
 <script src="/js/tree-sharing.js"></script>
 <script src="/js/dialog-focus.js"></script>
+<script src="/js/tree-view-controls.js"></script>
 <script src="/js/tree-page.js"></script>
 </body>
 </html>`;

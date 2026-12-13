@@ -32,6 +32,16 @@
     <div>
       <section class="panel">
         <h2 style="margin-bottom:4px">Controls</h2>
+        <div class="camera-controls" id="cameraControls" role="group" aria-label="3D tree view controls" hidden>
+  <span class="small muted camera-controls-label">3D view controls</span>
+  <button type="button" class="chip-btn" data-camera-action="left" aria-label="Turn tree left">← Turn</button>
+  <button type="button" class="chip-btn" data-camera-action="right" aria-label="Turn tree right">Turn →</button>
+  <button type="button" class="chip-btn" data-camera-action="up" aria-label="Tilt view up">↑ Tilt</button>
+  <button type="button" class="chip-btn" data-camera-action="down" aria-label="Tilt view down">↓ Tilt</button>
+  <button type="button" class="chip-btn" data-camera-action="in" aria-label="Zoom in">+ Zoom</button>
+  <button type="button" class="chip-btn" data-camera-action="out" aria-label="Zoom out">− Zoom</button>
+  <button type="button" class="chip-btn" data-camera-action="reset">Reset view</button>
+</div>
         <p class="muted small">Camera images are processed on your device. Hand tracking downloads once when you start the camera.</p>
         <ul class="small muted" style="padding-left:20px;line-height:1.8">
           <li>🖐 Open hand + move: gently turn / tilt</li>
@@ -65,6 +75,7 @@
 <script src="/js/app.js"></script>
 <script src="/js/chrome.js"></script>
 <script src="/js/hand-controls.js"></script>
+<script src="/js/tree-view-controls.js"></script>
 <script src="/js/gesture.js"></script>
 </body>
 </html>
