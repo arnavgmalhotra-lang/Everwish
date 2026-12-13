@@ -272,7 +272,8 @@ app.post('/api/trees/:code/wishes', (req, res) => {
 // Attachments live separately from the tree database and are never static.
 const PHOTO_LIMIT = 1024 * 1024;
 const VOICE_LIMIT = 2 * 1024 * 1024;
-const mediaDir = kind => path.join(DATA_DIR, kind === 'photo' ? 'wish-photos' : 'wish-voices');
+const VIDEO_LIMIT = 3 * 1024 * 1024;
+const mediaDir = kind => path.join(DATA_DIR, ({ photo: 'wish-photos', voice: 'wish-voices', video: 'wish-videos' })[kind]);
 const mediaKey = (kind, code, id) => 'wishbough:' + kind + ':' + code + ':' + id;
 function mediaFile(kind, code, id) {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(code) || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid attachment identifier');
@@ -307,13 +308,13 @@ const photoStore = (code, id, value) => mediaStore('photo', code, id, value);
 const readPhoto = (code, id) => readMedia('photo', code, id);
 async function deleteTreePhotos(tree) {
   if (USE_KV) {
-    const keys = tree.wishes.flatMap(w => ['photo', 'voice'].map(kind => mediaKey(kind, tree.code, w.id)));
+    const keys = tree.wishes.flatMap(w => ['photo', 'voice', 'video'].map(kind => mediaKey(kind, tree.code, w.id)));
     for (let i = 0; i < keys.length; i += 100) {
       const r = await kvCommand(['DEL', ...keys.slice(i, i + 100)]);
       if (r.error) throw new Error('Attachment cleanup failed');
     }
   } else {
-    for (const w of tree.wishes) for (const kind of ['photo', 'voice']) await mediaStore(kind, tree.code, w.id, null);
+    for (const w of tree.wishes) for (const kind of ['photo', 'voice', 'video']) await mediaStore(kind, tree.code, w.id, null);
   }
 }
 function photoType(data) {
@@ -330,6 +331,13 @@ function voiceType(data) {
   if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WAVE') return 'audio/wav';
   if (data.toString('ascii', 4, 8) === 'ftyp') return 'audio/mp4';
   if (data.toString('ascii', 0, 3) === 'ID3' || (data[0] === 255 && (data[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+  return null;
+}
+// Check the container signature only; codecs and video streams are not validated.
+function videoType(data) {
+  if (!Buffer.isBuffer(data) || data.length < 12) return null;
+  if (data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return 'video/webm';
+  if (data.toString('ascii', 4, 8) === 'ftyp') return 'video/mp4';
   return null;
 }
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
@@ -398,6 +406,29 @@ app.delete('/api/trees/:code/wishes/:wid/voice', photoWish, photoWriter, asyncRo
   res.set(NO_STORE).json({ ok: true });
 }));
 
+app.get('/api/trees/:code/wishes/:wid/video', photoWish, asyncRoute(async (req, res) => {
+  if (!canReadWish(req.photoTree, req.photoWish, tokenOf(req))) return res.status(403).json({ error: 'This video wish is private or still sealed.' });
+  const video = await readMedia('video', req.params.code, req.params.wid);
+  if (!video) return res.status(404).json({ error: 'No video wish attached.' });
+  res.set({ 'Content-Type': video.type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+  res.send(Buffer.from(video.data, 'base64'));
+}));
+app.put('/api/trees/:code/wishes/:wid/video', photoWish, photoWriter, express.raw({ type: 'application/octet-stream', limit: VIDEO_LIMIT }), asyncRoute(async (req, res) => {
+  if (!USE_KV && (process.env.RENDER || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)) return res.status(503).json({ error: 'Video uploads need Upstash configured so they survive restarts.' });
+  const type = videoType(req.body);
+  if (!type) return res.status(400).json({ error: 'Choose an MP4 or WebM video file.' });
+  await mediaStore('video', req.params.code, req.params.wid, { type, data: req.body.toString('base64') });
+  if (db.trees[req.params.code] !== req.photoTree || !req.photoTree.wishes.includes(req.photoWish)) {
+    await mediaStore('video', req.params.code, req.params.wid, null);
+    return res.status(404).json({ error: 'This tree was deleted.' });
+  }
+  res.set(NO_STORE).json({ ok: true });
+}));
+app.delete('/api/trees/:code/wishes/:wid/video', photoWish, photoWriter, asyncRoute(async (req, res) => {
+  await mediaStore('video', req.params.code, req.params.wid, null);
+  res.set(NO_STORE).json({ ok: true });
+}));
+
 app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
@@ -429,6 +460,9 @@ app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
   }
   wish.canManagePhoto = isWriter;
   wish.canManageVoice = isWriter;
+  wish.canManageVideo = isWriter;
+  try { wish.hasVideo = !!(await readMedia('video', t.code, w.id)); }
+  catch (err) { wish.videoUnavailable = true; console.error('Video lookup failed:', err.message); }
   try { wish.hasVoice = !!(await readMedia('voice', t.code, w.id)); }
   catch (err) { wish.voiceUnavailable = true; console.error('Voice lookup failed:', err.message); }
   try { wish.hasPhoto = !!(await readPhoto(t.code, w.id)); }
@@ -917,7 +951,7 @@ app.use((err, req, res, next) => {
   console.error('route error:', req.method, req.path, '-', err && err.message);
   if (res.headersSent) return next(err);
   if (req.path.startsWith('/api/')) {
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: req.path.endsWith('/photo') ? 'Photo must be 1 MB or smaller.' : req.path.endsWith('/voice') ? 'Voice clip must be 2 MB or smaller.' : 'MP3 must be 7 MB or smaller.' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: req.path.endsWith('/photo') ? 'Photo must be 1 MB or smaller.' : req.path.endsWith('/voice') ? 'Voice clip must be 2 MB or smaller.' : req.path.endsWith('/video') ? 'Video must be 3 MB or smaller.' : 'MP3 must be 7 MB or smaller.' });
     return res.status(500).json({ error: 'Something went wrong on our side. Try again in a moment.' });
   }
   res.status(500).send('<h1>Something went wrong</h1><p><a href="/">Back to the tree</a></p>');

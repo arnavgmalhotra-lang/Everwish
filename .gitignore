@@ -8,3 +8,6 @@ data/wish-photos/
 
 # User-uploaded voice wishes
 data/wish-voices/
+
+# User-uploaded video wishes
+data/wish-videos/
