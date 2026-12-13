@@ -221,3 +221,15 @@ When a wish is available to read, its viewer can download a plain-text keepsake 
 ### Wish constellation
 
 On a tree page, choose **Wish constellation** to see wishes as connected stars. Select a star to open the same wish viewer and apply the same privacy and opening rules; the sky shows only the sender labels already visible in the wish list, never sealed message text. Stars are keyboard-operable buttons, the sky is static, and trees with more than twelve wishes use page controls. It does not change the tree, wish order or storage.
+
+### Optional Render health-check scheduler
+
+A GitHub Actions workflow can visit `/api/health` roughly every 15 minutes to reduce idle cold starts. To enable it:
+
+1. Merge the workflow into the repository's **default branch**; GitHub only runs scheduled workflows from that branch.
+2. In GitHub, open **Settings → Secrets and variables → Actions → Variables**, create the repository variable `RENDER_SITE_URL`, and set it to your site's root address, for example `https://your-app.onrender.com` (no trailing path, query, credentials, or `/api/health`). Use your actual Render address, not the example.
+3. Ensure Actions are enabled. Under **Actions → Render health check**, use **Run workflow** to test it and inspect the result. Scheduled runs require Actions to remain enabled. A missing or invalid variable makes the check fail.
+
+The check sends a GET request to the public health endpoint only; it does not use your admin token. GitHub scheduled jobs may start late or be skipped during load and may be disabled after extended repository inactivity. Since Render's free service can spin down after about 15 minutes of inactivity, a 15-minute schedule is not a guarantee against cold starts. An always-on paid Render instance is the more reliable option.
+
+Keeping a free instance awake uses Render's free instance-hour allowance more quickly, shared with other free services, and GitHub Actions usage is subject to GitHub's current limits and billing rules. Check both providers' current quotas; deployment and storage still require the usual configuration (including Upstash for durable data). This workflow is not an uptime guarantee or a replacement for monitoring.
