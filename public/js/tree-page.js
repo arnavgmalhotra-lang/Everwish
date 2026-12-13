@@ -71,6 +71,22 @@
   const PAGE_SIZE = 12;
   const pageCount = () => Math.max(1, Math.ceil((tree ? tree.wishCount : 0) / PAGE_SIZE));
 
+  const SCENES = ['classic', 'starry', 'hearth', 'snowglobe', 'aurora', 'moonlight'];
+  const PETS = { none: '', cat: '🐈', dog: '🐕', owl: '🦉', reindeer: '🦌' };
+  function applyDecorations() {
+    SCENES.forEach(scene => el.area.classList.remove('tree-scene-' + scene));
+    el.area.classList.add('tree-scene-' + (SCENES.includes(tree.scene) ? tree.scene : 'classic'));
+    const previous = el.area.querySelector('.tree-pet');
+    if (previous) previous.remove();
+    const icon = PETS[tree.pet];
+    if (icon) {
+      const companion = document.createElement('span');
+      companion.className = 'tree-pet'; companion.textContent = icon;
+      companion.setAttribute('role', 'img'); companion.setAttribute('aria-label', 'Tree companion: ' + tree.pet);
+      el.area.appendChild(companion);
+    }
+  }
+
   /* ------------------------------- drawing ------------------------------- */
   function drawArt() {
     const total = tree.wishCount;
@@ -83,6 +99,7 @@
     el.area.querySelectorAll('.hung-orn').forEach(g => {
       g.addEventListener('click', () => openWish(g.dataset.wish));
     });
+    applyDecorations();
     renderPager(total);
   }
 
@@ -97,6 +114,7 @@
       dist: 10.2
     });
     if (glView.fallback) { drawArt(); return; }
+    applyDecorations();
     renderPager(0);
   }
 
@@ -353,6 +371,9 @@
       <div class="picker picker-styles" id="reStyle">${DM.pickerStyles(tree.style)}</div>
       <span class="label" style="margin:16px 0 2px">Topper</span>
       <div class="picker" id="reTop">${DM.pickerToppers(tree.topper)}</div>
+      <label class="field"><span class="label">Background</span><select id="reScene">${SCENES.map(id => `<option value="${id}" ${id === tree.scene ? 'selected' : ''}>${id.charAt(0).toUpperCase() + id.slice(1)}</option>`).join('')}</select></label>
+      <label class="field"><span class="label">Companion</span><select id="rePet">${Object.entries(PETS).map(([id, icon]) => `<option value="${id}" ${id === tree.pet ? 'selected' : ''}>${icon} ${id.charAt(0).toUpperCase() + id.slice(1)}</option>`).join('')}</select></label>
+      <label class="field"><span class="label">Dedication (visible to visitors)</span><input id="reNote" type="text" maxlength="140" value="${escapeHtml(tree.note || '')}"></label>
       <button class="btn btn-pine btn-wide" id="reSave" style="margin-top:16px">Save the look</button>`, close => {
       let style = tree.style, topper = tree.topper;
       backdrop.querySelector('#reStyle').addEventListener('click', e => {
@@ -367,10 +388,11 @@
       });
       backdrop.querySelector('#reSave').addEventListener('click', async () => {
         try {
-          const d = await api('/trees/' + encodeURIComponent(code), { method: 'PATCH', body: { style, topper } });
-          tree.style = d.tree.style; tree.topper = d.tree.topper;
+          const d = await api('/trees/' + encodeURIComponent(code), { method: 'PATCH', body: { style, topper, scene: backdrop.querySelector('#reScene').value, pet: backdrop.querySelector('#rePet').value, note: backdrop.querySelector('#reNote').value } });
+          tree = Object.assign(tree, d.tree);
+          el.note.textContent = tree.note ? '“' + tree.note + '”' : ''; el.note.hidden = !tree.note;
           draw(); close(); toast('Redecorated ✨');
-        } catch (e) { toast('Could not save the look.'); }
+        } catch (e) { toast(e.message || 'Could not save the look.'); }
       });
     });
   });

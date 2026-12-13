@@ -64,10 +64,10 @@
 
   const FPS_CAP = 30;              // analyse at most 30 frames/second
   const FRAME_MS = 1000 / FPS_CAP;
-  const DEAD_ZONE = 0.12;           // pixels of centroid movement to ignore
+  const DEAD_ZONE = 0.6;           // pixels of centroid movement to ignore
   const SMOOTH = 0.45;             // 0..1 — lower = smoother/slower
   const ORBIT_GAIN = 0.02;        // centroid px → radians
-  const MOTION_GATE = 22;          // changed pixels needed to count as "motion"
+  const MOTION_GATE = 40;          // changed pixels needed to count as "motion"
 
   let stream = null, raf = 0, prev = null, lastAnalysed = 0;
   let smoothX = null;              // exponentially smoothed centroid
@@ -206,7 +206,6 @@
     const gesture = HandControls.classify(points, activeType === 'pinch');
     if (!gesture) { tree.setGestureActive(false); return; }
     const type = gesture.type;
-    tree.setGestureActive(type !== 'neutral');
     handDot.style.opacity = '1';
     handDot.style.left = ((1 - points[9].x) * 100).toFixed(1) + '%';
     handDot.style.top = (points[9].y * 100).toFixed(1) + '%';
@@ -218,8 +217,8 @@
       if (handX !== null) {
         // Low-pass filtering + small per-frame limits keep movement gentle.
         const dx = x - handX, dy = y - handY;
-        if (Math.abs(dx) > .004) tree.orbit(Math.max(-.035, Math.min(.035, dx * .45 * gain)), 0);
-        if (Math.abs(dy) > .004) tree.orbit(0, Math.max(-.015, Math.min(.015, dy * .22 * gain)));
+        if (Math.abs(dx) > .012) tree.orbit(Math.max(-.035, Math.min(.035, dx * .45 * gain)), 0);
+        if (Math.abs(dy) > .012) tree.orbit(0, Math.max(-.015, Math.min(.015, dy * .22 * gain)));
         handX += dx * .28; handY += dy * .28;
       } else { handX = x; handY = y; }
       hintEl.textContent = '🖐 Move your open hand to turn';
@@ -241,6 +240,9 @@
       else if (type === 'peace') { hangNext(); latched = true; lastAction = performance.now(); }
       else if (type === 'thumbs-up') { tree.reset(); toast('View reset'); latched = true; lastAction = performance.now(); }
     }
+    // A stationary open hand is idle: only a pending held action pauses
+    // auto-rotation. Orbit/zoom themselves reset the idle timer on movement.
+    tree.setGestureActive(['fist', 'peace', 'thumbs-up'].includes(type) && !latched);
   }
 
   function loop(now) {

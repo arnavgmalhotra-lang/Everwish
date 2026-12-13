@@ -584,3 +584,5 @@
 .opening-options label { font-weight: 800; color: var(--ink-soft); font-size: .88rem; }
 .opening-options input, .opening-options select { width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-solid); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 16px; }
 .opening-options p { font-size: .77rem; color: var(--muted); margin: 2px 0 0; }
+
+.wiz-pet { position: absolute; right: 17%; bottom: 9%; z-index: 3; font-size: clamp(2rem, 6vw, 3.6rem); line-height: 1; filter: drop-shadow(0 5px 8px rgba(0,0,0,.35)); pointer-events: none; }
