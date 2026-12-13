@@ -1163,3 +1163,7 @@ html[data-theme="light"] {
 .wish-transcript h3 { font: 800 .95rem var(--font); margin: 0 0 8px; }
 .wish-transcript p { margin: 8px 0; }
 .transcript-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.wish-keepsake { margin: 18px 0 12px; padding: 16px; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; }
+.wish-keepsake h3 { font: 800 .95rem var(--font); margin: 0 0 8px; }
+.wish-keepsake p { margin: 8px 0; }

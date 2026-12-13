@@ -477,6 +477,13 @@
           ${videoHtml}
           ${transcriptHtml}
           ${responseHtml}
+          <section class="wish-keepsake" aria-label="Save a keepsake">
+            <h3>Save a keepsake</h3>
+            <p class="small muted">Download this wish’s sender and text as a file on your device. Anyone with access to the file may read it. Photos, audio, video and private replies are not included.</p>
+            ${w.transcript ? '<label class="check"><input type="checkbox" id="keepsakeTranscript"> <span>Include the media transcript</span></label>' : ''}
+            <button type="button" class="btn btn-ghost btn-sm" id="keepsakeDownload">Download text keepsake</button>
+            <p class="small muted" id="keepsakeStatus" aria-live="polite"></p>
+          </section>
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
         modalBox.querySelector('.modal').setAttribute('aria-label', 'Wish from ' + w.from);
         if (w.hasPhoto) {
@@ -591,6 +598,22 @@
         }
         if (videoSave) videoSave.addEventListener('click', () => changeVideo(false));
         if (videoRemove) videoRemove.addEventListener('click', () => changeVideo(true));
+        modalBox.querySelector('#keepsakeDownload').addEventListener('click', () => {
+          const status = modalBox.querySelector('#keepsakeStatus');
+          let url;
+          try {
+            const checkbox = modalBox.querySelector('#keepsakeTranscript');
+            const content = WishKeepsake.build(w, !!checkbox && checkbox.checked);
+            url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+            const link = document.createElement('a'); link.href = url; link.download = 'wishbough-wish.txt';
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            status.textContent = 'Download started. Keep the file somewhere safe.';
+          } catch (err) {
+            if (url) URL.revokeObjectURL(url);
+            status.textContent = 'Could not start the download. You can copy the wish text instead.';
+          }
+        });
         const transcriptSave = modalBox.querySelector('#transcriptSave');
         if (transcriptSave) transcriptSave.addEventListener('click', async () => {
           const input = modalBox.querySelector('#transcriptInput'), status = modalBox.querySelector('#transcriptStatus');
