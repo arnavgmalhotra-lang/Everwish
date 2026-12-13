@@ -104,14 +104,15 @@ function publicTree(t) {
     owner: t.owner, note: t.note || '',
     wishCount: t.wishes.length,
     createdAt: t.createdAt,
-    openDate: t.openDate
+    openDate: t.openDate, scheduledOpening: !!t.scheduledOpening, occasion: t.occasion || 'christmas'
   };
 }
 function publicWish(w, viewerToken, tree) {
   const isWriter = !!viewerToken && viewerToken === w.senderToken;
   const isTreeOwner = !!viewerToken && !!tree && normTok(viewerToken) !== '' && normTok(viewerToken) === normTok(tree.ownerToken);
-  const visitorsCanRead = w.public && isOpenNow();
-  const readable = isWriter || isTreeOwner || visitorsCanRead;
+  const opened = treeGloballyOpen(tree);
+  const visitorsCanRead = w.public && opened;
+  const readable = isWriter || (isTreeOwner && (!tree.scheduledOpening || opened)) || visitorsCanRead;
   return {
     id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
     ornament: w.ornament, createdAt: w.createdAt,
@@ -159,10 +160,28 @@ app.get('/sitemap.xml', (req, res) => {
   res.send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + '\n</urlset>');
 });
 
+// Scheduled trees open at midnight UTC on their selected calendar date.
+// Older trees keep the original Christmas and early-open behavior.
+const OCCASIONS = ['christmas', 'birthday', 'anniversary', 'graduation', 'friendship', 'other'];
+function validOpeningDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value + 'T00:00:00Z');
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  const max = new Date(); max.setUTCFullYear(max.getUTCFullYear() + 10);
+  return value >= today && time <= max.getTime();
+}
+function openingLabel(tree) {
+  if (!tree || !tree.scheduledOpening) return 'Dec 25';
+  return new Date(tree.openDate + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + ' (UTC)';
+}
+
 app.post('/api/trees', (req, res) => {
   const b = req.body || {};
   const name = clean(b.name, 40);
   if (!name) return res.status(400).json({ error: 'Give your tree a name.' });
+  if (b.openDate != null && !validOpeningDate(b.openDate)) return res.status(400).json({ error: 'Choose a valid opening date from today through the next 10 years (UTC).' });
+  if (b.occasion != null && !OCCASIONS.includes(b.occasion)) return res.status(400).json({ error: 'Choose a valid occasion.' });
   let code = code10();
   while (db.trees[code]) code = code10();
   const rawTok = String(b.ownerToken || req.get('x-deco-token') || '').replace(/^owner:/, '').slice(0, 64);
@@ -174,7 +193,9 @@ app.post('/api/trees', (req, res) => {
     owner: clean(b.owner, 24) || 'Tree owner',
     note: clean(b.note, 140),
     createdAt: Date.now(),
-    openDate: '2026-12-25',
+    openDate: b.openDate || '2026-12-25',
+    scheduledOpening: b.openDate != null,
+    occasion: b.occasion || 'christmas',
     wishes: []
   };
   db.trees[code] = tree;
@@ -189,7 +210,7 @@ app.get('/api/trees/:code', (req, res) => {
   const wishes = t.wishes.map(w => publicWish(w, tok, t));
   const tree = publicTree(t);
   tree.isOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
-  res.set(NO_STORE).json({ tree, wishes, open: isOpenNow(), openDate: `${OPEN_DAY} Dec` });
+  res.set(NO_STORE).json({ tree, wishes, open: treeGloballyOpen(t), openDate: t.scheduledOpening ? t.openDate : `${OPEN_DAY} Dec` });
 });
 
 app.patch('/api/trees/:code', (req, res) => {
@@ -240,12 +261,14 @@ app.get('/api/trees/:code/wishes/:wid', (req, res) => {
   const tok = tokenOf(req);
   const isWriter = !!tok && tok === w.senderToken;
   const isTreeOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
-  const visitorsCanRead = w.public && isOpenNow();
-  if (!isWriter && !isTreeOwner && !visitorsCanRead) {
+  const opened = treeGloballyOpen(t);
+  const visitorsCanRead = w.public && opened;
+  const ownerCanRead = isTreeOwner && (!t.scheduledOpening || opened);
+  if (!isWriter && !ownerCanRead && !visitorsCanRead) {
     return res.status(403).json({
-      error: 'This wish is still sealed.',
-      sealed: true,
-      opensOn: `${OPEN_DAY} Dec`,
+      error: opened ? 'This wish is private.' : 'This wish is still sealed.',
+      sealed: !opened,
+      opensOn: openingLabel(t),
       from: w.anonymous ? 'Anonymous' : w.from
     });
   }
@@ -374,12 +397,14 @@ const AUTO_OPEN_AT = Number(process.env.AUTO_OPEN_WISHES || 30);
 app.post('/api/trees/:code/open', (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (t.scheduledOpening) return res.status(403).json({ error: 'Scheduled trees open on their selected date.' });
   t.autoOpen = true;
   save();
   res.json({ ok: true, open: true });
 });
 
 function treeGloballyOpen(t) {
+  if (t.scheduledOpening) return FORCE_OPEN || !!t.autoOpen || Date.now() >= Date.parse(t.openDate + 'T00:00:00Z');
   if (isOpenNow() || t.autoOpen) return true;
   const unique = new Set(t.wishes.map(w => w.senderToken)).size;
   if (unique >= AUTO_OPEN_AT) { t.autoOpen = true; save(); return true; }
@@ -562,9 +587,11 @@ const FALLBACK_TREE = {
 
 function renderTreePage(tree, wishes, openNow) {
   const url = `${SITE}/t/${tree.code}`;
+  const occasionNames = { birthday: 'birthday', anniversary: 'anniversary', graduation: 'graduation', friendship: 'friendship', other: 'celebration', christmas: 'Christmas' };
+  const occasionName = occasionNames[tree.occasion] || 'Christmas';
   const title = tree.code ? `${tree.name} — a tree by ${tree.owner} · Wishbough` : 'Tree not found · Wishbough';
   const desc = tree.code
-    ? `${tree.wishCount} ${tree.wishCount === 1 ? 'wish is' : 'wishes are'} waiting on this tree. Open the link, hang an ornament with a wish, and everything opens on Dec 25.`
+    ? `${tree.wishCount} ${tree.wishCount === 1 ? 'wish is' : 'wishes are'} waiting on this tree. Hang an ornament with a wish. Opens ${openingLabel(tree)}.`
     : 'This tree could not be found.';
   return `${pageHead(title, desc, url)}
 <body class="tree-page" data-code="${esc(tree.code)}" data-known="${tree.code ? '1' : '0'}" data-name="${esc(tree.name)}" data-owner="${esc(tree.owner)}">
@@ -572,20 +599,21 @@ function renderTreePage(tree, wishes, openNow) {
 <header class="topbar"></header>
 <main class="tree-main">
   <section class="tree-hero">
-    <p class="eyebrow" id="treeEyebrow">${tree.code ? `A tree by ${esc(tree.owner)}` : 'Oops'}</p>
+    <p class="eyebrow" id="treeEyebrow">${tree.code ? `A ${esc(occasionName)} tree by ${esc(tree.owner)}` : 'Oops'}</p>
     <h1 class="tree-title" id="treeTitle">${tree.code ? esc(tree.name) : 'This tree drifted away'}</h1>
     <p class="tree-sub" id="treeSub">${tree.code
       ? (openNow
         ? `Wishes are <strong>open</strong> — tap any ornament to read it.`
-        : `Hang an ornament with a wish. Every wish on this tree stays sealed until <strong>Dec 25</strong>.`)
+        : `Hang an ornament with a wish. Every wish on this tree stays sealed until <strong>${esc(openingLabel(tree))}</strong>.`)
       : 'The link may be mistyped, or the tree was never planted. Why not start your own?'}</p>
     ${tree.note ? `<p class="tree-note" id="treeNote">“${esc(tree.note)}”</p>` : `<p class="tree-note" id="treeNote" hidden></p>`}
   </section>
   <section class="tree-stage">
     <div class="counters">
       <span class="pill" id="wishCount">${tree.wishCount} ${tree.wishCount === 1 ? 'wish' : 'wishes'}</span>
-      <span class="pill pill-muted" id="openPill">${openNow ? 'wishes open' : 'opens Dec 25'}</span>
+      <span class="pill pill-muted" id="openPill">${openNow ? 'wishes open' : 'opens ' + esc(openingLabel(tree))}</span>
     </div>
+    <p class="tree-countdown" id="treeCountdown" aria-live="polite" hidden></p>
     <div class="view-toggle" id="viewToggle" hidden>
       <button class="tab active" data-view="3d">3D tree</button>
       <button class="tab" data-view="art">View ornaments</button>
@@ -593,6 +621,8 @@ function renderTreePage(tree, wishes, openNow) {
     <div class="tree-area" id="treeArea"></div>
     <div class="tree-tools" id="treeTools" hidden>
       <button class="btn btn-primary" id="hangBtn">Hang a wish</button>
+      <button class="btn btn-gold" id="revealWishes" hidden>Open wishes one by one</button>
+      <button class="btn btn-ghost" id="openingCalendar" hidden>Add opening to calendar</button>
       <button class="btn btn-ghost" id="shareBtn">Copy link</button>
       <button class="btn btn-ghost" id="giftBtn">Send a gift</button>
       <button class="btn btn-ghost" id="favBtn" aria-pressed="false">☆ Save tree</button>
@@ -601,7 +631,7 @@ function renderTreePage(tree, wishes, openNow) {
   </section>
   <section class="sealed-strip">
     <h2>Wishes on this tree</h2>
-    <p class="muted" id="sealedHint">Sealed until Dec 25 — you can see who sent each one, not what it says.</p>
+    <p class="muted" id="sealedHint">Sealed until ${esc(openingLabel(tree))} — you can see who sent each one, not what it says.</p>
     <ul class="sealed-list" id="sealedList"></ul>
   </section>
   ${tree.code ? '' : '<a class="btn btn-primary" href="/create">Create my tree</a>'}

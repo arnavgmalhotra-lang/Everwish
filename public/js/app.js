@@ -234,7 +234,7 @@
       </div>
       <div class="drawer-foot">
         Made with <span class="heart">♥</span> by <span class="credit">Arnav Malhotra</span><br>
-        <span style="font-size:.72rem">Wishbough · Wishes open Dec 25</span>
+        <span style="font-size:.72rem">Wishbough · Choose your opening date</span>
       </div>
     </aside>`;
   }

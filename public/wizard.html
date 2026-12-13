@@ -95,6 +95,13 @@
   <!-- ── step 5: background ── -->
   <section class="wiz-step" data-step="4" hidden>
     <div class="wiz-strip wiz-strip-scenes" id="sceneStrip" role="listbox" aria-label="Background"></div>
+    <div class="opening-options">
+      <label for="treeOccasion">What are you celebrating?</label>
+      <select id="treeOccasion"><option value="christmas">Christmas</option><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="graduation">Graduation</option><option value="friendship">Friendship</option><option value="other">Just because</option></select>
+      <label for="treeOpenDate">When should the wishes open?</label>
+      <input id="treeOpenDate" type="date" required>
+      <p>Opens at midnight UTC on this date. You can’t change the date after creating the tree. Friends can still read their own wishes before then.</p>
+    </div>
   </section>
 
   <!-- ── step 6: share ── -->
@@ -114,7 +121,7 @@
 
   <div class="wiz-foot">
     <button class="wiz-cta" id="wizNext" type="button">Next</button>
-    <p class="wiz-hint" id="wizHint">Free · no sign-up · wishes open Dec 25</p>
+    <p class="wiz-hint" id="wizHint">Free · no sign-up · choose your opening date</p>
   </div>
 </main>
 

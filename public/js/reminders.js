@@ -69,7 +69,8 @@
         if (d && d.tree) out.push(Object.assign({ code }, d.tree, { open: d.open }));
       } catch (e) {}
     }
-    return out;
+    // Legacy Christmas reminders do not apply to custom-date trees.
+    return out.filter(tree => !tree.scheduledOpening);
   }
 
   function token() {
