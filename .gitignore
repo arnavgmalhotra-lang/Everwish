@@ -2,3 +2,6 @@
 # Admin-uploaded music (stored in Upstash in production)
 data/music.json
 node_modules/
+
+# User-uploaded wish photos (not part of the source repository)
+data/wish-photos/

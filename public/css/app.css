@@ -1099,3 +1099,11 @@ html[data-theme="light"] {
 .wish-response textarea, .wish-response select { width: 100%; min-width: 0; padding: 10px 12px; color: var(--ink); background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: 12px; font: inherit; font-size: 16px; }
 .wish-response textarea { min-height: 85px; resize: vertical; }
 .wish-response .response-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+.wish-photo { margin: 18px 0 12px; padding: 16px; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; }
+.wish-photo h3 { font: 800 .95rem var(--font); margin: 0 0 8px; }
+.wish-photo p { margin: 8px 0; }
+.wish-photo img { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: 12px; }
+.wish-photo img[hidden] { display: none; }
+.wish-photo input[type="file"] { max-width: 100%; }
+.wish-photo .response-actions { display: flex; gap: 8px; flex-wrap: wrap; }
