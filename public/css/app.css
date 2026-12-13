@@ -1115,3 +1115,6 @@ html[data-theme="light"] {
 .wish-voice input[type="file"] { max-width: 100%; }
 .voice-player { display: block; width: 100%; margin: 10px 0; }
 .voice-player[hidden], #voiceLoad[hidden] { display: none; }
+
+.invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.invite-actions [hidden] { display: none; }

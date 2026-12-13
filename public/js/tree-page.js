@@ -506,9 +506,32 @@
     if (readable.length) openWish(readable[0], readable.slice(1));
   });
 
-  el.shareBtn.addEventListener('click', async () => {
-    const ok = await DM.copy(location.origin + '/t/' + code);
-    toast(ok ? 'Link copied — share the joy!' : 'Copy failed, select the link manually.');
+  el.shareBtn.addEventListener('click', () => {
+    const url = TreeSharing.link(location.origin, code);
+    modal(`<h2>Invite friends</h2>
+      <p class="muted">Personalize your invitation, then share it with people you choose.</p>
+      <label class="field"><span class="label">Invitation message</span><textarea id="inviteText" rows="4" maxlength="500"></textarea></label>
+      <label class="field"><span class="label">Tree link</span><input id="inviteLink" readonly></label>
+      <div class="response-actions invite-actions"><button class="btn btn-primary btn-sm" type="button" id="inviteShare">Share invitation</button><button class="btn btn-ghost btn-sm" type="button" id="inviteCopy">Copy invitation</button><button class="btn btn-ghost btn-sm" type="button" id="inviteCopyLink">Copy link</button></div>
+      <p class="small muted" id="inviteStatus" aria-live="polite">Anyone with this link can visit your tree. Wish privacy and opening rules still apply.</p>`, () => {
+      const box = backdrop;
+      const text = box.querySelector('#inviteText'), link = box.querySelector('#inviteLink'), status = box.querySelector('#inviteStatus');
+      text.value = TreeSharing.invitation(tree, wishesOpen, openLabel()); link.value = url;
+      async function copy(value, label) {
+        const ok = await DM.copy(value);
+        if (backdrop !== box) return;
+        status.textContent = ok ? label + ' copied.' : 'Could not copy automatically. Select the message and link above to copy them.';
+        if (!ok) { if (value === url) { link.focus(); link.select(); } else { text.focus(); text.select(); } }
+      }
+      box.querySelector('#inviteCopy').addEventListener('click', () => copy(TreeSharing.message(text.value, url), 'Invitation'));
+      box.querySelector('#inviteCopyLink').addEventListener('click', () => copy(url, 'Link'));
+      const share = box.querySelector('#inviteShare');
+      if (!navigator.share) share.hidden = true;
+      else share.addEventListener('click', async () => {
+        try { await navigator.share({ title: 'Wishbough invitation', text: text.value.trim(), url }); }
+        catch (err) { if (backdrop === box && err.name !== 'AbortError') status.textContent = 'Sharing was unavailable. Use Copy invitation or copy the text and link above.'; }
+      });
+    });
   });
 
   if (el.giftBtn) el.giftBtn.addEventListener('click', () => { location.href = '/gifts'; });
