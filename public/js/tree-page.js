@@ -142,7 +142,13 @@
   }
 
   function renderSealedList() {
-    const items = wishes.map(w => {
+    const search = document.getElementById('wishSearch');
+    const filter = document.getElementById('wishFilter');
+    const sort = document.getElementById('wishSort');
+    const visible = WishFinder.find(wishes, search.value, filter.value, sort.value);
+    const results = document.getElementById('wishResults');
+    results.textContent = wishes.length ? `${visible.length} of ${wishes.length} ${wishes.length === 1 ? 'wish' : 'wishes'} shown` : '';
+    const items = visible.map(w => {
       const mineWish = w.preview != null;
       const openWishNow = w.opened;
       return `<li><button type="button" class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
@@ -150,11 +156,17 @@
         <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">${mineWish ? '· your wish' : openWishNow ? '· open · read it' : wishesOpen ? '· private' : '· sealed'}</span></span>
       </button></li>`;
     }).join('');
-    el.sealedList.innerHTML = items || '<li class="muted" style="list-style:none;font-weight:700">No ornaments yet. Be the first friend to hang a wish!</li>';
+    el.sealedList.innerHTML = items || (wishes.length
+      ? '<li class="muted">No wishes match these filters. Try another name or show all wishes.</li>'
+      : '<li class="muted" style="list-style:none;font-weight:700">No ornaments yet. Be the first friend to hang a wish!</li>');
     el.sealedList.querySelectorAll('.sealed-item').forEach(li => {
       li.addEventListener('click', () => openWish(li.dataset.wish));
     });
   }
+
+  document.getElementById('wishSearch').addEventListener('input', renderSealedList);
+  document.getElementById('wishFilter').addEventListener('change', renderSealedList);
+  document.getElementById('wishSort').addEventListener('change', renderSealedList);
 
   /* --------------------------------- modal --------------------------------- */
   let backdrop = null;

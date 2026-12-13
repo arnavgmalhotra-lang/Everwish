@@ -1134,3 +1134,9 @@ html[data-theme="light"] {
 .wish-draft { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; text-align: left; }
 .wish-draft p { margin: 4px 0 8px; }
 .draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.wish-finder { display: flex; flex-wrap: wrap; gap: 10px; max-width: 780px; margin: 16px auto 0; text-align: left; align-items: end; }
+.wish-finder[hidden] { display: none; }
+.wish-finder .field { flex: 1 1 170px; margin: 0; min-width: 0; }
+.wish-finder input, .wish-finder select { width: 100%; }
+#wishResults { margin: 10px auto 0; }

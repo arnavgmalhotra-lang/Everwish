@@ -819,6 +819,12 @@ function renderTreePage(tree, wishes, openNow) {
   <section class="sealed-strip">
     <h2>Wishes on this tree</h2>
     <p class="muted" id="sealedHint">Sealed until ${esc(openingLabel(tree))} — you can see who sent each one, not what it says.</p>
+    <div class="wish-finder" ${tree.code ? '' : 'hidden'}>
+      <label class="field"><span class="label">Find a sender</span><input type="search" id="wishSearch" maxlength="100" placeholder="Search visible sender names" autocomplete="off"></label>
+      <label class="field"><span class="label">Show wishes</span><select id="wishFilter"><option value="all">All wishes</option><option value="readable">Available to me</option><option value="mine">My wish</option></select></label>
+      <label class="field"><span class="label">Order</span><select id="wishSort"><option value="oldest">Original order</option><option value="newest">Newest first</option></select></label>
+    </div>
+    <p class="small muted" id="wishResults" aria-live="polite"></p>
     <ul class="sealed-list" id="sealedList"></ul>
   </section>
   ${tree.code ? '' : '<a class="btn btn-primary" href="/create">Create my tree</a>'}
@@ -831,6 +837,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/chrome.js"></script>
 <script src="/js/wish-prompts.js"></script>
 <script src="/js/wish-drafts.js"></script>
+<script src="/js/wish-finder.js"></script>
 <script src="/js/voice-recorder.js"></script>
 <script src="/js/tree-sharing.js"></script>
 <script src="/js/dialog-focus.js"></script>
