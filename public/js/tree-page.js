@@ -144,10 +144,10 @@
     const items = wishes.map(w => {
       const mineWish = w.preview != null;
       const openWishNow = w.opened;
-      return `<li class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
+      return `<li><button type="button" class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
         ${DecoArt.ornamentSVG(w.ornament)}
         <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">${mineWish ? '· your wish' : openWishNow ? '· open · read it' : wishesOpen ? '· private' : '· sealed'}</span></span>
-      </li>`;
+      </button></li>`;
     }).join('');
     el.sealedList.innerHTML = items || '<li class="muted" style="list-style:none;font-weight:700">No ornaments yet. Be the first friend to hang a wish!</li>';
     el.sealedList.querySelectorAll('.sealed-item').forEach(li => {
@@ -158,30 +158,38 @@
   /* --------------------------------- modal --------------------------------- */
   let backdrop = null;
   function modal(html, onOpen) {
-    if (backdrop) { if (backdrop.releasePhotos) backdrop.releasePhotos(); backdrop.remove(); }
+    const opener = backdrop ? backdrop.opener : document.activeElement;
+    if (backdrop) backdrop.dismiss(false, true);
     const box = document.createElement('div');
     const photoURLs = new Set(), cleanups = new Set();
+    box.opener = opener;
     box.trackPhoto = url => photoURLs.add(url);
     box.onClose = fn => cleanups.add(fn);
     box.releasePhotos = () => { cleanups.forEach(fn => fn()); cleanups.clear(); photoURLs.forEach(url => URL.revokeObjectURL(url)); photoURLs.clear(); };
     backdrop = box;
     box.className = 'modal-backdrop';
-    box.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" tabindex="-1">
       <button class="close" aria-label="Close">✕</button>${html}</div>`;
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add('open'));
-    const close = () => {
+    const dialog = box.querySelector('.modal');
+    const heading = dialog.querySelector('h2');
+    dialog.setAttribute('aria-label', heading ? heading.textContent : 'Wishbough dialog');
+    let disposeFocus = () => {}, closed = false;
+    const dismiss = (restore = true, immediate = false) => {
+      if (closed) return; closed = true;
+      disposeFocus(restore);
       box.releasePhotos();
       box.classList.remove('open');
-      setTimeout(() => box.remove(), 220);
+      if (immediate) box.remove(); else setTimeout(() => box.remove(), 220);
       if (backdrop === box) backdrop = null;
-      document.removeEventListener('keydown', onKey, true);
-      if (location.hash === '#hang') history.replaceState(null, '', location.pathname);
+      if (restore && location.hash === '#hang') history.replaceState(null, '', location.pathname);
     };
-    const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => dismiss();
+    box.dismiss = dismiss;
     box.addEventListener('click', e => { if (e.target === box) close(); });
     box.querySelector('.close').addEventListener('click', close);
-    document.addEventListener('keydown', onKey, true);
+    disposeFocus = DialogFocus.attach(dialog, document, close, opener);
     box.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML = icon(n.dataset.icon); });
     if (onOpen) onOpen(close);
     return close;
@@ -363,6 +371,7 @@
           ${voiceHtml}
           ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
+        modalBox.querySelector('.modal').setAttribute('aria-label', 'Wish from ' + w.from);
         if (w.hasPhoto) {
           photoRequest(wid, 'GET').then(res => res.blob()).then(blob => {
             if (backdrop !== modalBox) return;
@@ -506,9 +515,32 @@
     if (readable.length) openWish(readable[0], readable.slice(1));
   });
 
-  el.shareBtn.addEventListener('click', async () => {
-    const ok = await DM.copy(location.origin + '/t/' + code);
-    toast(ok ? 'Link copied — share the joy!' : 'Copy failed, select the link manually.');
+  el.shareBtn.addEventListener('click', () => {
+    const url = TreeSharing.link(location.origin, code);
+    modal(`<h2>Invite friends</h2>
+      <p class="muted">Personalize your invitation, then share it with people you choose.</p>
+      <label class="field"><span class="label">Invitation message</span><textarea id="inviteText" rows="4" maxlength="500"></textarea></label>
+      <label class="field"><span class="label">Tree link</span><input id="inviteLink" readonly></label>
+      <div class="response-actions invite-actions"><button class="btn btn-primary btn-sm" type="button" id="inviteShare">Share invitation</button><button class="btn btn-ghost btn-sm" type="button" id="inviteCopy">Copy invitation</button><button class="btn btn-ghost btn-sm" type="button" id="inviteCopyLink">Copy link</button></div>
+      <p class="small muted" id="inviteStatus" aria-live="polite">Anyone with this link can visit your tree. Wish privacy and opening rules still apply.</p>`, () => {
+      const box = backdrop;
+      const text = box.querySelector('#inviteText'), link = box.querySelector('#inviteLink'), status = box.querySelector('#inviteStatus');
+      text.value = TreeSharing.invitation(tree, wishesOpen, openLabel()); link.value = url;
+      async function copy(value, label) {
+        const ok = await DM.copy(value);
+        if (backdrop !== box) return;
+        status.textContent = ok ? label + ' copied.' : 'Could not copy automatically. Select the message and link above to copy them.';
+        if (!ok) { if (value === url) { link.focus(); link.select(); } else { text.focus(); text.select(); } }
+      }
+      box.querySelector('#inviteCopy').addEventListener('click', () => copy(TreeSharing.message(text.value, url), 'Invitation'));
+      box.querySelector('#inviteCopyLink').addEventListener('click', () => copy(url, 'Link'));
+      const share = box.querySelector('#inviteShare');
+      if (!navigator.share) share.hidden = true;
+      else share.addEventListener('click', async () => {
+        try { await navigator.share({ title: 'Wishbough invitation', text: text.value.trim(), url }); }
+        catch (err) { if (backdrop === box && err.name !== 'AbortError') status.textContent = 'Sharing was unavailable. Use Copy invitation or copy the text and link above.'; }
+      });
+    });
   });
 
   if (el.giftBtn) el.giftBtn.addEventListener('click', () => { location.href = '/gifts'; });

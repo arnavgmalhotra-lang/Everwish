@@ -800,7 +800,7 @@ function renderTreePage(tree, wishes, openNow) {
       <button class="btn btn-primary" id="hangBtn">Hang a wish</button>
       <button class="btn btn-gold" id="revealWishes" hidden>Open wishes one by one</button>
       <button class="btn btn-ghost" id="openingCalendar" hidden>Add opening to calendar</button>
-      <button class="btn btn-ghost" id="shareBtn">Copy link</button>
+      <button class="btn btn-ghost" id="shareBtn">Invite friends</button>
       <button class="btn btn-ghost" id="giftBtn">Send a gift</button>
       <button class="btn btn-ghost" id="favBtn" aria-pressed="false">☆ Save tree</button>
       <button class="btn btn-ghost" id="redecorateBtn" hidden>Redecorate</button>
@@ -821,6 +821,8 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/chrome.js"></script>
 <script src="/js/wish-prompts.js"></script>
 <script src="/js/voice-recorder.js"></script>
+<script src="/js/tree-sharing.js"></script>
+<script src="/js/dialog-focus.js"></script>
 <script src="/js/tree-page.js"></script>
 </body>
 </html>`;

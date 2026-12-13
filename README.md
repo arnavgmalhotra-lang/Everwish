@@ -173,3 +173,11 @@ On Render (or serverless hosting), uploads require the existing Upstash Redis en
 A sender can reopen their wish on the same browser/device to record a voice message (up to 30 seconds) or select a WebM, Ogg, MP3, M4A or WAV file (up to 2 MB). Recording requires microphone permission and a secure HTTPS context; file upload is an alternative where recording is unavailable. The clip is uploaded only after pressing Save. Browser support for audio formats varies, and uploaded files are limited by size rather than duration. Only share recordings with the consent of everyone recorded.
 
 Voice wishes follow the same opening and privacy rules as their wish: public wishes allow anyone to listen after opening. The sender can replace or remove the clip, and deleting the tree deletes its clips. On Render or serverless hosting, Upstash is required; locally, clips are stored separately under ignored `data/wish-voices`. These clips count toward storage, bandwidth and request quotas and are **not** included in the admin JSON backup. Keep your own copies.
+
+### Invite friends
+
+Use **Invite friends** on a tree to edit an invitation, share through the device's share sheet where supported, or copy the invitation or link. If automatic copying is blocked, the message and link can be selected manually. The invitation contains the tree name, opening status and public tree link, not wish contents or device tokens. Anyone with the link can visit the tree; existing wish privacy and opening rules still apply. The app does not send invitations or track delivery.
+
+### Keyboard access to tree wishes
+
+The wish list uses keyboard-operable buttons as an alternative to selecting ornaments in the 3D or illustration views. Tree-page dialogs move focus inside, keep Tab and Shift+Tab within the dialog, close with Escape, and return focus to the opener when possible. Dialog animation follows the reduced-motion preference. The 3D tree itself still requires pointer/touch interaction for rotation; these changes do not replace assistive-technology testing.
