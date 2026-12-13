@@ -1,4 +1,4 @@
-/* Deco My Tree — wish reminders.
+/* Wishbough — wish reminders.
  *
  * No email service, no cron job, no cost. A reminder here is a mix of three
  * things that all work on a static-ish site:
@@ -185,7 +185,7 @@
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Deco My Tree//Wishes//EN',
+      'PRODID:-//Wishbough//Wishes//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VEVENT',
@@ -234,7 +234,7 @@
     lsSet(KEY_NOTIFY, '1');
     const days = daysUntilDec25();
     try {
-      new Notification('Deco My Tree', {
+      new Notification('Wishbough', {
         body: days === 0
           ? 'Your wishes open today 🎉'
           : 'Reminder set. Your wishes open in ' + days + (days === 1 ? ' day' : ' days') + '.',
@@ -254,7 +254,7 @@
     const total = trees.reduce((n, t) => n + (t.wishCount || 0), 0);
     if (total === 0 && days > 7) return;
     try {
-      new Notification('Deco My Tree', {
+      new Notification('Wishbough', {
         body: days === 0
           ? 'Your wishes open today 🎉'
           : total + (total === 1 ? ' wish is' : ' wishes are') + ' sealed and waiting. ' + days + ' days to go.',

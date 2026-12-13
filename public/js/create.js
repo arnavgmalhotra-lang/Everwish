@@ -1,4 +1,4 @@
-/* Deco My Tree — create + share flow */
+/* Wishbough — create + share flow */
 (function () {
   'use strict';
   const { icon, api, toast, copy, setMine, escapeHtml } = window.DM;
@@ -127,7 +127,7 @@
     window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(url), '_blank', 'noopener');
   });
   $('nativeBtn').addEventListener('click', async () => {
-    try { await navigator.share({ title: 'Deco My Tree', text: shareText(), url }); } catch (e) {}
+    try { await navigator.share({ title: 'Wishbough', text: shareText(), url }); } catch (e) {}
   });
   $('editStyleBtn').addEventListener('click', () => {
     $('sharePanel').hidden = true;

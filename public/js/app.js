@@ -1,4 +1,4 @@
-/* Deco My Tree — shared front-end helpers: theme, drawer, icons, snow, API */
+/* Wishbough — shared front-end helpers: theme, drawer, icons, snow, API */
 (function () {
   'use strict';
 
@@ -234,7 +234,7 @@
       </div>
       <div class="drawer-foot">
         Made with <span class="heart">♥</span> by <span class="credit">Arnav Malhotra</span><br>
-        <span style="font-size:.72rem">Deco My Tree · Wishes open Dec 25</span>
+        <span style="font-size:.72rem">Wishbough · Wishes open Dec 25</span>
       </div>
     </aside>`;
   }
@@ -318,7 +318,7 @@
       <h2>Enter a tree code</h2>
       <p class="muted small">Paste a friend's tree link or the code from their message.</p>
       <label class="field"><span class="label">Tree code or link</span>
-        <input type="text" id="gcInput" placeholder="e.g. k7Qm2x or decomytree.net/t/k7Qm2x" autocomplete="off"></label>
+        <input type="text" id="gcInput" placeholder="e.g. k7Qm2x or wishbough.onrender.com/t/k7Qm2x" autocomplete="off"></label>
       <button class="btn btn-pine btn-wide" id="gcGo">Open tree</button>`);
     const input = m.querySelector('#gcInput');
     setTimeout(() => input.focus(), 60);

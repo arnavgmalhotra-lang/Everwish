@@ -562,7 +562,7 @@ const FALLBACK_TREE = {
 
 function renderTreePage(tree, wishes, openNow) {
   const url = `${SITE}/t/${tree.code}`;
-  const title = tree.code ? `${tree.name} — a tree by ${tree.owner} · Deco My Tree` : 'Tree not found · Deco My Tree';
+  const title = tree.code ? `${tree.name} — a tree by ${tree.owner} · Wishbough` : 'Tree not found · Wishbough';
   const desc = tree.code
     ? `${tree.wishCount} ${tree.wishCount === 1 ? 'wish is' : 'wishes are'} waiting on this tree. Open the link, hang an ornament with a wish, and everything opens on Dec 25.`
     : 'This tree could not be found.';
@@ -612,6 +612,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/gl3d.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/chrome.js"></script>
+<script src="/js/wish-prompts.js"></script>
 <script src="/js/tree-page.js"></script>
 </body>
 </html>`;
@@ -640,7 +641,7 @@ app.get('/api/trees/:code/open-state', (req, res) => {
 
 app.get('/santa/s/:code', (req, res) => {
   const s = (db.santa || {})[req.params.code];
-  const title = s ? 'Your Secret Santa match · Deco My Tree' : 'Secret Santa · Deco My Tree';
+  const title = s ? 'Your Secret Santa match · Wishbough' : 'Secret Santa · Wishbough';
   const desc = s ? 'Open your private link to see who you are gifting this year.' : 'This link has drifted away.';
   res.status( s ? 200 : 404 ).set(NO_STORE).send(`${pageHead(title, desc, `${SITE}/santa/s/${req.params.code}`)}
 <body class="santa-reveal" data-santa="${esc(req.params.code)}" data-found="${s ? '1' : '0'}">
@@ -749,7 +750,7 @@ async function ensureReady() {
 function startListening() {
   ensureReady().then(() => {
     app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Deco My Tree on http://0.0.0.0:${PORT} · opening ${FORCE_OPEN ? 'NOW (preview mode)' : OPEN_DAY + ' Dec'}`);
+      console.log(`Wishbough on http://0.0.0.0:${PORT} · opening ${FORCE_OPEN ? 'NOW (preview mode)' : OPEN_DAY + ' Dec'}`);
     });
   });
 }

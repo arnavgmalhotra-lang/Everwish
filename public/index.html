@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deco My Tree · Make a Christmas tree friends decorate with wishes</title>
+<title>Wishbough · A little tree for the words that matter</title>
 <meta name="description" content="Create a free Christmas tree, share one link, and let friends hang ornaments with wishes for you. Every wish stays sealed until Dec 25. Made with love by Arnav Malhotra.">
-<meta property="og:title" content="Deco My Tree · Make a Christmas tree friends decorate with wishes">
+<meta property="og:title" content="Wishbough · A little tree for the words that matter">
 <meta property="og:description" content="Create a free Christmas tree, share one link, and let friends hang ornaments with wishes for you. Sealed until Dec 25.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
@@ -18,7 +18,7 @@
 <div class="snow-layer" aria-hidden="true"></div>
 
 <header class="topbar">
-  <a class="brand" href="/"><span class="brand-mark"></span><span>Deco My Tree</span></a>
+  <a class="brand" href="/"><span class="brand-mark"></span><span>Wishbough</span></a>
   <nav class="topnav"></nav>
 </header>
 
@@ -26,12 +26,12 @@
   <!-- hero -->
   <section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow"><span aria-hidden="true">✦</span> A little Christmas magic</p>
-      <h1>Decorate your tree<br><span class="grad-text">with friends.</span></h1>
-      <p class="hero-sub">Create a free Christmas tree, share one link, and let friends hang ornaments with wishes for you. Every message stays sealed until <b>Dec 25</b>.</p>
+      <p class="eyebrow"><span aria-hidden="true">✦</span> A little place for your people</p>
+      <h1>A little tree. <br><span class="grad-text">A lot of love.</span></h1>
+      <p class="hero-sub">Make a tree that feels like yours. Invite your favourite people to fill its branches with little messages, memories, and wishes. Open them together on <b>Dec 25</b>.</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="/create">Create my tree <span data-icon="arrow"></span></a>
-        <a class="btn btn-ghost" href="/santa"><span data-icon="dice"></span> Start Secret Santa</a>
+        <a class="btn btn-primary" href="/create">Plant my wish tree <span data-icon="arrow"></span></a>
+        <a class="btn btn-ghost" href="/gesture"><span data-icon="hand"></span> Play with a 3D tree</a>
       </div>
       <form class="code-form" id="codeForm" novalidate>
         <input id="codeInput" type="text" placeholder="Enter a tree code" aria-label="Tree code" autocomplete="off" spellcheck="false">
@@ -42,11 +42,12 @@
         <span class="pill"><span data-icon="phone"></span> No app needed</span>
         <span class="pill pill-accent"><span data-icon="lock"></span> Wishes open Dec 25</span>
       </div>
+      <div class="hero-signature"><span aria-hidden="true">✳</span><p><b>A thought, a memory, a little magic.</b><br>Not sure what to write? Wishbough has prompts to get you started.</p></div>
     </div>
 
     <div class="stage-3d" id="heroStage">
       <canvas id="heroCanvas" aria-label="Interactive 3D Christmas tree — drag to rotate"></canvas>
-      <div class="hero-badge"><span data-icon="sparkle"></span> <b id="heroWishes">3</b>&nbsp;wishes today</div>
+      <div class="hero-badge"><span data-icon="sparkle"></span> <b id="heroWishes">3</b>&nbsp;wishes shared</div>
       <div class="hint"><span class="desktop-hint">Drag to spin · scroll to zoom</span><span class="touch-hint">Swipe to spin · pinch to zoom</span></div>
     </div>
   </section>
@@ -55,8 +56,8 @@
   <section class="section section-band" id="what">
     <div class="section-inner">
       <div class="section-head center">
-        <h2>What is Deco My Tree?</h2>
-        <p>Deco My Tree is a free online Christmas tree that your friends decorate for you. You plant a tree, share its link, and everyone who visits can hang an ornament carrying a personal wish.</p>
+        <h2>What is Wishbough?</h2>
+        <p>Wishbough is a free online Christmas tree that your friends decorate for you. You plant a tree, share its link, and everyone who visits can hang an ornament carrying a personal wish.</p>
         <p>Wishes stay sealed until Dec 25, so your tree fills up with little surprises all season long. There’s nothing to install: it works in any browser on your phone, tablet or computer.</p>
       </div>
       <div class="stat-strip">
@@ -75,7 +76,7 @@
       <div class="section-head">
         <p class="eyebrow"><span aria-hidden="true">✦</span> Three little steps</p>
         <h2>Decorate your tree in 3 steps</h2>
-        <p>Deco My Tree turns one link into a Christmas tree full of messages. Make it, share it, and let your friends do the decorating.</p>
+        <p>Wishbough turns one link into a Christmas tree full of messages. Make it, share it, and let your friends do the decorating.</p>
       </div>
       <div class="steps">
         <div class="step">
@@ -88,7 +89,7 @@
           <span class="step-num">2</span>
           <h3>Share with friends</h3>
           <p class="muted">Copy your link or share it straight to WhatsApp, Telegram or X. Anyone with the link can visit.</p>
-          <div class="share-chip"><span data-icon="link"></span> <span id="sampleLink">decomytree.net/t/k7Qm2x</span></div>
+          <div class="share-chip"><span data-icon="link"></span> <span id="sampleLink">wishbough.onrender.com/t/k7Qm2x</span></div>
         </div>
         <div class="step">
           <span class="step-num">3</span>
@@ -105,10 +106,11 @@
     <div class="section-inner">
       <div class="section-head">
         <p class="eyebrow"><span aria-hidden="true">✦</span> Why it feels good</p>
-        <h2>Why friends love Deco My Tree</h2>
+        <h2>Made for the moments in between</h2>
         <p>Everything you need to collect Christmas wishes in one place, without the hassle.</p>
       </div>
       <div class="card-grid">
+        <div class="card"><div class="icon" data-icon="sparkle"></div><h3>Words when you need them</h3><p>Thoughtful writing prompts help you find a starting point. Your words stay entirely your own.</p></div>
         <div class="card"><div class="icon" data-icon="cube"></div><h3>A tree in 3D</h3><p>Spin it, tilt it, zoom it. Your tree is real 3D geometry — new ornaments appear right where you left them.</p></div>
         <div class="card"><div class="icon" data-icon="hourglass"></div><h3>A sealed surprise</h3><p>Wishes stay locked until opening day, so you read them all at once, like unwrapping presents.</p></div>
         <div class="card"><div class="icon" data-icon="palette"></div><h3>Hand-drawn ornaments</h3><p>Bells, baubles, reindeer, cocoa, a rocking horse and more. Each friend picks the ornament that fits their wish.</p></div>
@@ -178,7 +180,7 @@
     <div class="section-inner">
       <div class="section-head">
         <h2>Who to share your tree with</h2>
-        <p>A Deco My Tree link works for any circle of people who want to send a little warmth at Christmas.</p>
+        <p>A Wishbough link works for any circle of people who want to send a little warmth at Christmas.</p>
       </div>
       <div class="card-grid">
         <div class="card"><div class="icon" data-icon="friends"></div><h3>Friends and group chats</h3><p>Drop your tree into the group chat and watch the branches fill with inside jokes and kind words.</p></div>
@@ -206,8 +208,8 @@
     <div class="section-inner">
       <div class="section-head center"><h2>Questions, answered</h2></div>
       <div class="faq">
-        <details><summary>What is Deco My Tree?</summary><p>A free online Christmas tree you share with one link. Friends decorate it with ornaments that carry their wishes, and you read every message on Dec 25.</p></details>
-        <details><summary>Is Deco My Tree free?</summary><p>Yes. Creating a tree, sharing it and hanging wishes are all free.</p></details>
+        <details><summary>What is Wishbough?</summary><p>A free online Christmas tree you share with one link. Friends decorate it with ornaments that carry their wishes, and you read every message on Dec 25.</p></details>
+        <details><summary>Is Wishbough free?</summary><p>Yes. Creating a tree, sharing it and hanging wishes are all free.</p></details>
         <details><summary>When can I read my wishes?</summary><p>On Dec 25. Until then every wish stays sealed: you can see who sent it, but not what it says.</p></details>
         <details><summary>Who can read a wish?</summary><p>The writer can read their own wish at any time. The tree’s owner can read it from opening day. If the writer turns on “Let others read it”, visitors can also read it from that day.</p></details>
         <details><summary>Can I send a wish anonymously?</summary><p>Yes. Turn on “Hide my name” and you’ll show as Anonymous, even to the owner.</p></details>
