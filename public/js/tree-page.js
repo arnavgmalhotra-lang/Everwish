@@ -239,7 +239,7 @@
         <p><b>From: </b><span id="previewFrom"></span></p>
         <p id="previewMessage" class="wish-preview-message"></p>
         <p id="previewVisibility" class="small muted"></p>
-        <p class="small muted">Any photo or voice message you add later follows this wish’s privacy rules.</p>
+        <p class="small muted">Any photo, voice message or video you add later follows this wish’s privacy rules.</p>
       </section>
       <section class="wish-draft" aria-label="Optional wish draft">
         <p class="small muted">Optional: save a draft on this browser only. Anyone using this browser may be able to read it. It is not sent to the tree until you hang your wish.</p>
@@ -247,7 +247,7 @@
         <p class="small muted" id="draftStatus" aria-live="polite"></p>
       </section>
       <button class="btn btn-primary btn-wide" id="hangSubmit" style="margin-top:10px">Hang my wish</button>
-      <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree. After sending, open your wish to add an optional photo or voice message.</p>`;
+      <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree. After sending, open your wish to add an optional photo, voice message or video.</p>`;
     modal(html, close => {
       const modalBox = backdrop;
       let selected = suggested;
@@ -384,6 +384,17 @@
     return res;
   }
 
+  async function videoRequest(wid, method, file) {
+    const res = await fetch(`/api/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/video`, {
+      method, headers: { 'x-deco-token': DM.deviceToken(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Video request failed. Please try again.');
+    }
+    return res;
+  }
+
   /* ------------------------------- open a wish ----------------------------- */
   async function openWish(wid, sequence) {
     if (!wid) return;
@@ -424,6 +435,26 @@
               <p class="small muted">Recordings stay on your device until you press Save. On Render, uploads require Upstash. Browser format support varies.</p>` : ''}
             <p id="voiceStatus" class="small muted" aria-live="polite"></p>
           </section>` : '';
+        const videoHtml = (w.hasVideo || w.canManageVideo || w.videoUnavailable) ? `
+          <section class="wish-video" aria-label="Video wish">
+            <h3>Video wish</h3>
+            ${w.hasVideo ? '<button type="button" class="chip-btn" id="videoLoad">▶ Load video wish</button><video id="videoPlayback" class="wish-video-player" controls playsinline preload="none" aria-label="Video wish" hidden></video>' : ''}
+            ${w.videoUnavailable ? '<p class="small muted">Video storage is temporarily unavailable. Try again later.</p>' : ''}
+            ${w.canManageVideo ? `<p class="small muted">Add one MP4 or WebM file up to 3 MB. It follows your wish’s privacy: public wishes make the video public after opening. Only share recordings with everyone’s permission.</p>
+              <label class="field"><span class="label">Choose a video</span><input id="videoFile" type="file" accept="video/mp4,video/webm,.mp4,.webm"></label>
+              <div class="response-actions"><button type="button" class="btn btn-primary btn-sm" id="videoSave">${w.hasVideo ? 'Replace video' : 'Upload video'}</button>${w.hasVideo ? '<button type="button" class="btn btn-ghost btn-sm" id="videoRemove">Remove video</button>' : ''}</div>
+              <p class="small muted">Browser codec support varies. No captions are generated. Add a written transcript below if you wish. On Render, uploads require Upstash.</p>` : ''}
+            <p id="videoStatus" class="small muted" aria-live="polite"></p>
+          </section>` : '';
+        const transcriptHtml = (w.canManageVoice || w.transcript) ? `
+          <section class="wish-transcript" aria-label="Media transcript">
+            <h3>Media transcript</h3>
+            ${w.transcript ? `<p class="transcript-text">${escapeHtml(w.transcript)}</p>` : '<p class="small muted">No transcript added yet.</p>'}
+            ${w.canManageVoice ? `<p class="small muted">Optionally write a transcript or description for your voice or video wish. It follows the wish’s privacy and opening rules, is not generated automatically, and remains if you replace or remove media.</p>
+              <label class="field"><span class="label">Transcript (up to 2,000 characters)</span><textarea id="transcriptInput" maxlength="2000" rows="5">${escapeHtml(w.transcript || '')}</textarea></label>
+              <button type="button" class="btn btn-ghost btn-sm" id="transcriptSave">Save transcript</button>
+              <p id="transcriptStatus" class="small muted" aria-live="polite"></p>` : ''}
+          </section>` : '';
         const reactions = ['', '❤️', '💛', '✨', '😊', '🥹'];
         const responseHtml = hasPrivateAccess ? `
           <section class="wish-response" aria-label="Private reply">
@@ -443,6 +474,8 @@
           <p class="small muted">Hung with love · ${wishesOpen ? 'opened with love' : 'opens ' + escapeHtml(openLabel())}</p>
           ${photoHtml}
           ${voiceHtml}
+          ${videoHtml}
+          ${transcriptHtml}
           ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
         modalBox.querySelector('.modal').setAttribute('aria-label', 'Wish from ' + w.from);
@@ -482,7 +515,7 @@
         }
         if (photoSave) photoSave.addEventListener('click', () => changePhoto(false));
         if (photoRemove) photoRemove.addEventListener('click', () => changePhoto(true));
-        modalBox.onClose(() => modalBox.querySelectorAll('audio').forEach(player => player.pause()));
+        modalBox.onClose(() => modalBox.querySelectorAll('audio, video').forEach(player => player.pause()));
         const voiceLoad = modalBox.querySelector('#voiceLoad');
         if (voiceLoad) voiceLoad.addEventListener('click', async () => {
           voiceLoad.disabled = true; const status = modalBox.querySelector('#voiceStatus'); status.textContent = 'Loading voice wish…';
@@ -527,6 +560,50 @@
           voiceSave.addEventListener('click', () => changeVoice(false));
           if (voiceRemove) voiceRemove.addEventListener('click', () => changeVoice(true));
         }
+        const videoLoad = modalBox.querySelector('#videoLoad');
+        if (videoLoad) videoLoad.addEventListener('click', async () => {
+          videoLoad.disabled = true; const status = modalBox.querySelector('#videoStatus'); status.textContent = 'Loading video wish…';
+          try {
+            const blob = await (await videoRequest(wid, 'GET')).blob();
+            if (backdrop !== modalBox) return;
+            const url = URL.createObjectURL(blob); modalBox.trackPhoto(url);
+            const player = modalBox.querySelector('#videoPlayback'); player.src = url; player.hidden = false;
+            videoLoad.hidden = true; status.textContent = 'Video wish ready. Press play.';
+          } catch (err) { if (backdrop === modalBox) { status.textContent = err.message; videoLoad.disabled = false; } }
+        });
+        const videoSave = modalBox.querySelector('#videoSave'), videoRemove = modalBox.querySelector('#videoRemove');
+        async function changeVideo(remove) {
+          const status = modalBox.querySelector('#videoStatus'), input = modalBox.querySelector('#videoFile');
+          const file = input.files[0];
+          if (remove && !confirm('Remove this video wish?')) return;
+          if (!remove && !file) { status.textContent = 'Choose a video first.'; return; }
+          if (!remove && file.size > 3 * 1024 * 1024) { status.textContent = 'Video must be 3 MB or smaller.'; return; }
+          videoSave.disabled = true; input.disabled = true; if (videoRemove) videoRemove.disabled = true;
+          status.textContent = remove ? 'Removing…' : 'Uploading…';
+          try {
+            await videoRequest(wid, remove ? 'DELETE' : 'PUT', remove ? null : file);
+            if (backdrop !== modalBox) return;
+            toast(remove ? 'Video removed' : 'Video wish saved'); close(); openWish(wid, sequence);
+          } catch (err) {
+            if (backdrop !== modalBox) return;
+            status.textContent = err.message; videoSave.disabled = false; input.disabled = false; if (videoRemove) videoRemove.disabled = false;
+          }
+        }
+        if (videoSave) videoSave.addEventListener('click', () => changeVideo(false));
+        if (videoRemove) videoRemove.addEventListener('click', () => changeVideo(true));
+        const transcriptSave = modalBox.querySelector('#transcriptSave');
+        if (transcriptSave) transcriptSave.addEventListener('click', async () => {
+          const input = modalBox.querySelector('#transcriptInput'), status = modalBox.querySelector('#transcriptStatus');
+          transcriptSave.disabled = true; input.disabled = true; status.textContent = 'Saving…';
+          try {
+            await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/transcript`, { method: 'PUT', body: { transcript: input.value } });
+            if (backdrop !== modalBox) return;
+            toast(input.value.trim() ? 'Transcript saved' : 'Transcript removed'); close(); openWish(wid, sequence);
+          } catch (err) {
+            if (backdrop !== modalBox) return;
+            status.textContent = err.message || 'Could not save transcript.'; transcriptSave.disabled = false; input.disabled = false;
+          }
+        });
         const saveReply = modalBox.querySelector('#replySave');
         const removeReply = modalBox.querySelector('#replyClear');
         async function sendReply(remove) {

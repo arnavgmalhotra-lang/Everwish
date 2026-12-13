@@ -165,7 +165,7 @@ After a tree opens, its owner can add, edit or remove a reaction and a short rep
 
 After hanging a wish, the sender can reopen it on the same browser and device and add, replace or remove one JPEG, PNG or WebP photo (up to 1 MB). Photo access follows the wish's privacy and opening rules: the sender can view it; the owner can view it when the wish is available to them; and other visitors can view it after opening only if the sender marked the wish public. Photo uploads can include location or other metadata; upload only content you have permission to share. Tree deletion removes its photos.
 
-On Render (or serverless hosting), uploads require the existing Upstash Redis environment variables; the app refuses uploads without them to prevent silent loss on restart. Local development uses ignored files under `data/wish-photos`. Photos count toward Upstash storage, request and bandwidth limits and may incur charges depending on the plan. The admin JSON backup does **not** contain the separately stored photos, so retain your own copies. Video wishes are not yet implemented.
+On Render (or serverless hosting), uploads require the existing Upstash Redis environment variables; the app refuses uploads without them to prevent silent loss on restart. Local development uses ignored files under `data/wish-photos`. Photos count toward Upstash storage, request and bandwidth limits and may incur charges depending on the plan. The admin JSON backup does **not** contain the separately stored photos, so retain your own copies. Video wishes are described below.
 
 
 ### Voice wishes
@@ -201,4 +201,15 @@ The wish composer suggests a prompt collection matching the tree's occasion, wit
 
 ### Preview a wish
 
-Before hanging a wish, use **Preview wish** to review the ornament, displayed sender name, message and visibility. The preview stays in the browser, updates as you edit and does not save or send the wish. Public wishes can be read by other visitors after opening; private wishes cannot. The sender and tree owner's access follows the existing opening rules. Photos and voice messages attached later inherit the wish's visibility.
+Before hanging a wish, use **Preview wish** to review the ornament, displayed sender name, message and visibility. The preview stays in the browser, updates as you edit and does not save or send the wish. Public wishes can be read by other visitors after opening; private wishes cannot. The sender and tree owner's access follows the existing opening rules. Photos, voice messages and videos attached later inherit the wish's visibility.
+
+
+### Video wishes
+
+After hanging a wish, its sender can add, replace or remove one MP4 or WebM file up to 3 MB from the same browser/device. This is file upload only; there is no in-app video recording, transcoding or duration limit. Browsers support different codecs, so a clip may not play everywhere. No captions are generated; consider providing a transcript in the written wish. Only upload recordings with the consent of everyone involved.
+
+Access follows the wish's opening and privacy rules: anyone may view a public wish's video after opening. The tree owner and sender can access it according to their existing wish permissions. Deleting a tree deletes its videos. On Render or serverless hosting, uploads require Upstash; local files are stored under ignored `data/wish-videos`. Videos count toward Upstash storage, request and bandwidth quotas, and are not part of the admin JSON backup. Keep your own copies.
+
+### Written media transcripts
+
+A wish sender can add, edit or clear an optional written transcript or description (up to 2,000 characters) from the same browser/device. This can help make a voice or video wish accessible without relying on playback. It is manually written, not synchronized captions or automatic transcription, and it follows the wish's privacy and opening rules. The transcript is stored with the wish, remains if media is replaced or removed, and is included in the admin tree-data backup; clear the field and save to delete it. On Render, persistent tree data requires Upstash.
