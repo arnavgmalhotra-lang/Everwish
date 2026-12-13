@@ -32,6 +32,7 @@
   let view = '3d';
   try { view = localStorage.getItem('deco:treeview') || '3d'; } catch (e) {}
   let glView = null;
+  const cameraControls = TreeViewControls.attach(document.getElementById('cameraControls'), () => glView);
 
   function openLabel() {
     if (!tree || !tree.scheduledOpening) return 'Dec 25';
@@ -133,7 +134,7 @@
     nav.querySelector('#nextPage').onclick = () => { if (page < pageCount() - 1) { page++; drawArt(); } };
   }
 
-  function draw() { if (view === '3d') draw3D(); else drawArt(); }
+  function draw() { if (view === '3d') draw3D(); else drawArt(); cameraControls.update(); }
 
   function renderCounts() {
     const n = tree ? tree.wishCount : 0;
@@ -218,11 +219,17 @@
       </label>
       <label class="check"><input type="checkbox" id="wishAnon"> <span>Hide my name — show me as Anonymous <span class="muted">(even to ${tree ? escapeHtml(tree.owner) : 'them'})</span></span></label>
       <label class="check"><input type="checkbox" id="wishPublic"> <span>Let others read it once wishes open <span class="muted">(public)</span></span></label>
+      <section class="wish-draft" aria-label="Optional wish draft">
+        <p class="small muted">Optional: save a draft on this browser only. Anyone using this browser may be able to read it. It is not sent to the tree until you hang your wish.</p>
+        <div class="draft-actions"><button type="button" class="chip-btn" id="draftSave">Save draft on this device</button><button type="button" class="chip-btn" id="draftRestore">Restore saved draft</button><button type="button" class="chip-btn" id="draftDiscard">Discard saved draft</button></div>
+        <p class="small muted" id="draftStatus" aria-live="polite"></p>
+      </section>
       <button class="btn btn-primary btn-wide" id="hangSubmit" style="margin-top:10px">Hang my wish</button>
       <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree. After sending, open your wish to add an optional photo or voice message.</p>`;
     modal(html, close => {
+      const modalBox = backdrop;
       let selected = suggested;
-      const picker = backdrop.querySelector('#ornPicker');
+      const picker = modalBox.querySelector('#ornPicker');
       const paint = () => { picker.innerHTML = DM.pickerOrnaments(selected); };
       paint();
       picker.addEventListener('click', e => {
@@ -235,15 +242,38 @@
       WishPrompts.attach(backdrop.querySelector('#wishPromptNext'), backdrop.querySelector('#wishPrompt'));
       const fromEl = backdrop.querySelector('#wishFrom');
       try { fromEl.value = localStorage.getItem('deco:name') || ''; } catch (e) {}
-      const count = backdrop.querySelector('#wishCountChars');
-      msg.addEventListener('input', () => { count.textContent = msg.value.length + '/500'; });
+      const count = modalBox.querySelector('#wishCountChars');
+      const anon = modalBox.querySelector('#wishAnon'), publicWish = modalBox.querySelector('#wishPublic');
+      const draftStatus = modalBox.querySelector('#draftStatus');
+      // Accessing localStorage itself may throw in restricted browser contexts.
+      function storage() { try { return window.localStorage; } catch (e) { return null; } }
+      const updateCount = () => { count.textContent = msg.value.length + '/500'; };
+      msg.addEventListener('input', updateCount);
+      modalBox.querySelector('#draftSave').addEventListener('click', () => {
+        const ok = WishDrafts.save(storage(), code, { message: msg.value, from: fromEl.value, ornament: selected, anonymous: anon.checked, public: publicWish.checked });
+        draftStatus.textContent = ok ? 'Draft saved on this browser. It has not been sent.' : 'Could not save here. Browser storage may be blocked or full.';
+      });
+      modalBox.querySelector('#draftRestore').addEventListener('click', () => {
+        const result = WishDrafts.read(storage(), code, DecoArt.ornamentIds);
+        if (result.error) { draftStatus.textContent = result.error; return; }
+        if (!result.draft) { draftStatus.textContent = 'No saved draft for this tree on this browser.'; return; }
+        if (msg.value && !confirm('Replace the current message and settings with your saved draft?')) return;
+        const d = result.draft; msg.value = d.message; fromEl.value = d.from; selected = d.ornament; anon.checked = d.anonymous; publicWish.checked = d.public;
+        paint(); updateCount(); draftStatus.textContent = 'Draft restored. Check its privacy setting before hanging your wish.'; msg.focus();
+      });
+      modalBox.querySelector('#draftDiscard').addEventListener('click', () => {
+        if (!confirm('Discard the saved draft on this browser? Your current writing will remain in the form.')) return;
+        draftStatus.textContent = WishDrafts.discard(storage(), code) ? 'Saved draft discarded. Your current writing is still here.' : 'Could not remove the saved draft from browser storage.';
+      });
       msg.focus();
-      const submit = backdrop.querySelector('#hangSubmit');
+      const submit = modalBox.querySelector('#hangSubmit');
+      const draftButtons = modalBox.querySelectorAll('#draftSave, #draftRestore, #draftDiscard');
       submit.addEventListener('click', async () => {
         const message = msg.value.trim();
         if (!message) { msg.focus(); return toast('Write a wish first.'); }
         if (wishes.some(w => w.preview != null)) return toast('You already hung a wish on this tree.');
         submit.disabled = true;
+        draftButtons.forEach(button => { button.disabled = true; });
         submit.textContent = 'Hanging your ornament…';
         try {
           await api(`/trees/${encodeURIComponent(code)}/wishes`, {
@@ -251,18 +281,20 @@
             body: {
               message, ornament: selected,
               from: fromEl.value.trim(),
-              anonymous: backdrop.querySelector('#wishAnon').checked,
-              public: backdrop.querySelector('#wishPublic').checked
+              anonymous: anon.checked,
+              public: publicWish.checked
             }
           });
+          const draftRemoved = WishDrafts.discard(storage(), code);
           close();
-          toast('Your ornament is hanging! 🎄');
+          toast(draftRemoved ? 'Your ornament is hanging! 🎄' : 'Your wish was sent, but the local draft could not be removed.');
           await reload();
           if (glView && !glView.fallback) glView.setWishes(wishes.slice(0, 20).map(w => ({ id: w.id, ornament: w.ornament })));
           maybeCelebrate();
         } catch (err) {
           toast(err.message || 'Could not hang your wish.');
           submit.disabled = false;
+          draftButtons.forEach(button => { button.disabled = false; });
           submit.textContent = 'Hang my wish';
         }
       });

@@ -180,4 +180,13 @@ Use **Invite friends** on a tree to edit an invitation, share through the device
 
 ### Keyboard access to tree wishes
 
-The wish list uses keyboard-operable buttons as an alternative to selecting ornaments in the 3D or illustration views. Tree-page dialogs move focus inside, keep Tab and Shift+Tab within the dialog, close with Escape, and return focus to the opener when possible. Dialog animation follows the reduced-motion preference. The 3D tree itself still requires pointer/touch interaction for rotation; these changes do not replace assistive-technology testing.
+The wish list uses keyboard-operable buttons as an alternative to selecting ornaments in the 3D or illustration views. Tree-page dialogs move focus inside, keep Tab and Shift+Tab within the dialog, close with Escape, and return focus to the opener when possible. Dialog animation follows the reduced-motion preference. Use the 3D view controls to turn, tilt, zoom and reset with a keyboard or pointer, without a camera; they are hidden in illustration mode or when WebGL is unavailable. These changes do not replace assistive-technology testing.
+
+
+### Accessible 3D view controls
+
+The tree page and gesture demo provide buttons to turn, tilt, zoom and reset the 3D view. Tab to a control and activate it with Enter or Space; the controls also work with touch and mouse. They do not require the camera, preserve the existing gesture and drag controls, and are hidden if WebGL is unavailable. The wish list remains available for opening ornaments without interacting with the 3D canvas.
+
+### Optional wish drafts
+
+In the wish composer, **Save draft on this device** explicitly stores the message, name, ornament and privacy choices in this browser's local storage, separately for each tree. Nothing is saved automatically or sent to the tree until the wish is submitted. Restore or discard a saved draft using the buttons in the composer; discarding does not erase writing currently in the form. A successful submission attempts to remove the saved draft. Clearing browser storage also removes drafts, and blocked or full storage prevents saving. Drafts are not encrypted: anyone with access to this browser or its local storage may be able to read them, so avoid saving sensitive text on shared devices.

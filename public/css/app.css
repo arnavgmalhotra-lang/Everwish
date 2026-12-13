@@ -1125,3 +1125,12 @@ html[data-theme="light"] {
   .modal-backdrop, .modal { transition: none; }
   .sealed-item:hover { transform: none; }
 }
+
+.camera-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 12px auto; }
+.camera-controls[hidden] { display: none; }
+.camera-controls-label { flex-basis: 100%; text-align: center; }
+.camera-controls button:focus-visible { outline: 3px solid var(--gold, #d69e42); outline-offset: 3px; }
+
+.wish-draft { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; text-align: left; }
+.wish-draft p { margin: 4px 0 8px; }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
