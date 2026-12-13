@@ -160,9 +160,10 @@
   function modal(html, onOpen) {
     if (backdrop) { if (backdrop.releasePhotos) backdrop.releasePhotos(); backdrop.remove(); }
     const box = document.createElement('div');
-    const photoURLs = new Set();
+    const photoURLs = new Set(), cleanups = new Set();
     box.trackPhoto = url => photoURLs.add(url);
-    box.releasePhotos = () => { photoURLs.forEach(url => URL.revokeObjectURL(url)); photoURLs.clear(); };
+    box.onClose = fn => cleanups.add(fn);
+    box.releasePhotos = () => { cleanups.forEach(fn => fn()); cleanups.clear(); photoURLs.forEach(url => URL.revokeObjectURL(url)); photoURLs.clear(); };
     backdrop = box;
     box.className = 'modal-backdrop';
     box.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
@@ -210,7 +211,7 @@
       <label class="check"><input type="checkbox" id="wishAnon"> <span>Hide my name — show me as Anonymous <span class="muted">(even to ${tree ? escapeHtml(tree.owner) : 'them'})</span></span></label>
       <label class="check"><input type="checkbox" id="wishPublic"> <span>Let others read it once wishes open <span class="muted">(public)</span></span></label>
       <button class="btn btn-primary btn-wide" id="hangSubmit" style="margin-top:10px">Hang my wish</button>
-      <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree. After sending, open your wish to add an optional photo.</p>`;
+      <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree. After sending, open your wish to add an optional photo or voice message.</p>`;
     modal(html, close => {
       let selected = suggested;
       const picker = backdrop.querySelector('#ornPicker');
@@ -290,6 +291,17 @@
     return res;
   }
 
+  async function voiceRequest(wid, method, file) {
+    const res = await fetch(`/api/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/voice`, {
+      method, headers: { 'x-deco-token': DM.deviceToken(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Voice request failed. Please try again.');
+    }
+    return res;
+  }
+
   /* ------------------------------- open a wish ----------------------------- */
   async function openWish(wid, sequence) {
     if (!wid) return;
@@ -317,6 +329,19 @@
               <p class="small muted">Only upload photos you have permission to share. On Render, photo uploads require Upstash storage.</p>` : ''}
             <p id="photoStatus" class="small muted" aria-live="polite"></p>
           </section>` : '';
+        const voiceHtml = (w.hasVoice || w.canManageVoice || w.voiceUnavailable) ? `
+          <section class="wish-voice" aria-label="Voice wish">
+            <h3>Voice wish</h3>
+            ${w.hasVoice ? '<button class="chip-btn" id="voiceLoad" type="button">▶ Load voice wish</button><audio id="voicePlayback" class="voice-player" controls preload="none" aria-label="Voice wish" hidden></audio>' : ''}
+            ${w.voiceUnavailable ? '<p class="small muted">Voice storage is temporarily unavailable. Try again later.</p>' : ''}
+            ${w.canManageVoice ? `<p class="small muted">Record up to 30 seconds or upload one audio file up to 2 MB. It follows your wish’s privacy settings: public wishes make the recording public after opening. Only record people who agree.</p>
+              <div class="response-actions"><button class="chip-btn" type="button" id="voiceRecord">🎙 Record</button><button class="chip-btn" type="button" id="voiceStop" disabled>Stop recording</button></div>
+              <audio id="voicePreview" class="voice-player" controls aria-label="Preview your recording" hidden></audio>
+              <label class="field"><span class="label">Or choose an audio file</span><input id="voiceFile" type="file" accept="audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav,.ogg,.webm"></label>
+              <div class="response-actions"><button class="btn btn-primary btn-sm" type="button" id="voiceSave">Save voice wish</button>${w.hasVoice ? '<button class="btn btn-ghost btn-sm" type="button" id="voiceRemove">Remove voice wish</button>' : ''}</div>
+              <p class="small muted">Recordings stay on your device until you press Save. On Render, uploads require Upstash. Browser format support varies.</p>` : ''}
+            <p id="voiceStatus" class="small muted" aria-live="polite"></p>
+          </section>` : '';
         const reactions = ['', '❤️', '💛', '✨', '😊', '🥹'];
         const responseHtml = hasPrivateAccess ? `
           <section class="wish-response" aria-label="Private reply">
@@ -335,6 +360,7 @@
           <p class="wish-msg">${escapeHtml(w.message).replace(/\n/g, '<br>')}</p>
           <p class="small muted">Hung with love · ${wishesOpen ? 'opened with love' : 'opens ' + escapeHtml(openLabel())}</p>
           ${photoHtml}
+          ${voiceHtml}
           ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
         if (w.hasPhoto) {
@@ -373,6 +399,51 @@
         }
         if (photoSave) photoSave.addEventListener('click', () => changePhoto(false));
         if (photoRemove) photoRemove.addEventListener('click', () => changePhoto(true));
+        modalBox.onClose(() => modalBox.querySelectorAll('audio').forEach(player => player.pause()));
+        const voiceLoad = modalBox.querySelector('#voiceLoad');
+        if (voiceLoad) voiceLoad.addEventListener('click', async () => {
+          voiceLoad.disabled = true; const status = modalBox.querySelector('#voiceStatus'); status.textContent = 'Loading voice wish…';
+          try {
+            const blob = await (await voiceRequest(wid, 'GET')).blob();
+            if (backdrop !== modalBox) return;
+            const url = URL.createObjectURL(blob); modalBox.trackPhoto(url);
+            const player = modalBox.querySelector('#voicePlayback'); player.src = url; player.hidden = false;
+            voiceLoad.hidden = true; status.textContent = 'Voice wish ready. Press play.';
+          } catch (err) { if (backdrop === modalBox) { status.textContent = err.message; voiceLoad.disabled = false; } }
+        });
+        const voiceSave = modalBox.querySelector('#voiceSave');
+        const voiceRemove = modalBox.querySelector('#voiceRemove');
+        if (voiceSave) {
+          let recorded = null;
+          const fileInput = modalBox.querySelector('#voiceFile');
+          const status = modalBox.querySelector('#voiceStatus');
+          const preview = modalBox.querySelector('#voicePreview');
+          const recording = VoiceRecorder.attach({
+            start: modalBox.querySelector('#voiceRecord'), stop: modalBox.querySelector('#voiceStop'), status,
+            onBusy: busy => { voiceSave.disabled = busy; if (voiceRemove) voiceRemove.disabled = busy; },
+            onStart: () => { recorded = null; fileInput.value = ''; preview.pause(); preview.removeAttribute('src'); preview.hidden = true; },
+            onClip: blob => { recorded = blob; fileInput.value = ''; const url = URL.createObjectURL(blob); modalBox.trackPhoto(url); preview.src = url; preview.hidden = false; }
+          });
+          modalBox.onClose(() => recording.destroy());
+          fileInput.addEventListener('change', () => { recorded = null; preview.pause(); preview.removeAttribute('src'); preview.hidden = true; });
+          async function changeVoice(remove) {
+            if (remove && !confirm('Remove this voice wish?')) return;
+            const file = recorded || fileInput.files[0];
+            if (!remove && !file) { status.textContent = 'Record or choose an audio file first.'; return; }
+            if (!remove && file.size > 2 * 1024 * 1024) { status.textContent = 'Voice clip must be 2 MB or smaller.'; return; }
+            voiceSave.disabled = true; if (voiceRemove) voiceRemove.disabled = true;
+            fileInput.disabled = true; modalBox.querySelector('#voiceRecord').disabled = true;
+            status.textContent = remove ? 'Removing…' : 'Uploading…';
+            try {
+              await voiceRequest(wid, remove ? 'DELETE' : 'PUT', remove ? null : file);
+              if (backdrop !== modalBox) return;
+              toast(remove ? 'Voice wish removed' : 'Voice wish saved');
+              close(); openWish(wid, sequence);
+            } catch (err) { if (backdrop === modalBox) { status.textContent = err.message; voiceSave.disabled = false; if (voiceRemove) voiceRemove.disabled = false; fileInput.disabled = false; modalBox.querySelector('#voiceRecord').disabled = false; } }
+          }
+          voiceSave.addEventListener('click', () => changeVoice(false));
+          if (voiceRemove) voiceRemove.addEventListener('click', () => changeVoice(true));
+        }
         const saveReply = modalBox.querySelector('#replySave');
         const removeReply = modalBox.querySelector('#replyClear');
         async function sendReply(remove) {

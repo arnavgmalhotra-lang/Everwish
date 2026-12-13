@@ -269,48 +269,51 @@ app.post('/api/trees/:code/wishes', (req, res) => {
   res.status(201).json({ wish: { id: w.id, ornament: w.ornament } });
 });
 
-// Photos live separately from the tree database so a single upload does not
-// rewrite all wishes. They are never served by express.static.
+// Attachments live separately from the tree database and are never static.
 const PHOTO_LIMIT = 1024 * 1024;
-const PHOTO_DIR = path.join(DATA_DIR, 'wish-photos');
-const photoKey = (code, id) => 'wishbough:photo:' + code + ':' + id;
-function photoFile(code, id) {
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(code) || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid photo identifier');
-  return path.join(PHOTO_DIR, code + '_' + id + '.json');
+const VOICE_LIMIT = 2 * 1024 * 1024;
+const mediaDir = kind => path.join(DATA_DIR, kind === 'photo' ? 'wish-photos' : 'wish-voices');
+const mediaKey = (kind, code, id) => 'wishbough:' + kind + ':' + code + ':' + id;
+function mediaFile(kind, code, id) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(code) || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid attachment identifier');
+  return path.join(mediaDir(kind), code + '_' + id + '.json');
 }
-async function photoStore(code, id, value) {
+async function mediaStore(kind, code, id, value) {
   if (USE_KV) {
-    const r = await kvCommand(value ? ['SET', photoKey(code, id), JSON.stringify(value)] : ['DEL', photoKey(code, id)]);
-    if (r.error) throw new Error('Photo storage failed');
+    const key = mediaKey(kind, code, id);
+    const r = await kvCommand(value ? ['SET', key, JSON.stringify(value)] : ['DEL', key]);
+    if (r.error) throw new Error('Attachment storage failed');
     return;
   }
-  const filename = photoFile(code, id);
+  const filename = mediaFile(kind, code, id);
   if (!value) { await fs.promises.rm(filename, { force: true }); return; }
-  await fs.promises.mkdir(PHOTO_DIR, { recursive: true });
+  await fs.promises.mkdir(mediaDir(kind), { recursive: true });
   const temp = filename + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
   try {
     await fs.promises.writeFile(temp, JSON.stringify(value), { mode: 0o600 });
     await fs.promises.rename(temp, filename);
   } finally { await fs.promises.rm(temp, { force: true }); }
 }
-async function readPhoto(code, id) {
+async function readMedia(kind, code, id) {
   if (USE_KV) {
-    const r = await kvCommand(['GET', photoKey(code, id)]);
-    if (r.error) throw new Error('Photo storage failed');
+    const r = await kvCommand(['GET', mediaKey(kind, code, id)]);
+    if (r.error) throw new Error('Attachment storage failed');
     return r.result ? JSON.parse(r.result) : null;
   }
-  try { return JSON.parse(await fs.promises.readFile(photoFile(code, id), 'utf8')); }
+  try { return JSON.parse(await fs.promises.readFile(mediaFile(kind, code, id), 'utf8')); }
   catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 }
+const photoStore = (code, id, value) => mediaStore('photo', code, id, value);
+const readPhoto = (code, id) => readMedia('photo', code, id);
 async function deleteTreePhotos(tree) {
   if (USE_KV) {
-    const keys = tree.wishes.map(w => photoKey(tree.code, w.id));
+    const keys = tree.wishes.flatMap(w => ['photo', 'voice'].map(kind => mediaKey(kind, tree.code, w.id)));
     for (let i = 0; i < keys.length; i += 100) {
       const r = await kvCommand(['DEL', ...keys.slice(i, i + 100)]);
-      if (r.error) throw new Error('Photo cleanup failed');
+      if (r.error) throw new Error('Attachment cleanup failed');
     }
   } else {
-    for (const w of tree.wishes) await photoStore(tree.code, w.id, null);
+    for (const w of tree.wishes) for (const kind of ['photo', 'voice']) await mediaStore(kind, tree.code, w.id, null);
   }
 }
 function photoType(data) {
@@ -318,6 +321,15 @@ function photoType(data) {
   if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png';
   if (data.length >= 3 && data[0] === 255 && data[1] === 216 && data[2] === 255) return 'image/jpeg';
   if (data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+function voiceType(data) {
+  if (!Buffer.isBuffer(data) || data.length < 12) return null;
+  if (data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return 'audio/webm';
+  if (data.toString('ascii', 0, 4) === 'OggS') return 'audio/ogg';
+  if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WAVE') return 'audio/wav';
+  if (data.toString('ascii', 4, 8) === 'ftyp') return 'audio/mp4';
+  if (data.toString('ascii', 0, 3) === 'ID3' || (data[0] === 255 && (data[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
   return null;
 }
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
@@ -337,7 +349,7 @@ function canReadWish(tree, wish, token) {
 }
 function photoWriter(req, res, next) {
   const token = tokenOf(req);
-  if (!token || token !== req.photoWish.senderToken) return res.status(403).json({ error: 'Only the wish sender can change its photo.' });
+  if (!token || token !== req.photoWish.senderToken) return res.status(403).json({ error: 'Only the wish sender can change its attachments.' });
   next();
 }
 app.get('/api/trees/:code/wishes/:wid/photo', photoWish, asyncRoute(async (req, res) => {
@@ -360,6 +372,29 @@ app.put('/api/trees/:code/wishes/:wid/photo', photoWish, photoWriter, express.ra
 }));
 app.delete('/api/trees/:code/wishes/:wid/photo', photoWish, photoWriter, asyncRoute(async (req, res) => {
   await photoStore(req.params.code, req.params.wid, null);
+  res.set(NO_STORE).json({ ok: true });
+}));
+
+app.get('/api/trees/:code/wishes/:wid/voice', photoWish, asyncRoute(async (req, res) => {
+  if (!canReadWish(req.photoTree, req.photoWish, tokenOf(req))) return res.status(403).json({ error: 'This voice wish is private or still sealed.' });
+  const voice = await readMedia('voice', req.params.code, req.params.wid);
+  if (!voice) return res.status(404).json({ error: 'No voice wish attached.' });
+  res.set({ 'Content-Type': voice.type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+  res.send(Buffer.from(voice.data, 'base64'));
+}));
+app.put('/api/trees/:code/wishes/:wid/voice', photoWish, photoWriter, express.raw({ type: 'application/octet-stream', limit: VOICE_LIMIT }), asyncRoute(async (req, res) => {
+  if (!USE_KV && (process.env.RENDER || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)) return res.status(503).json({ error: 'Voice uploads need Upstash configured so they survive restarts.' });
+  const type = voiceType(req.body);
+  if (!type) return res.status(400).json({ error: 'Choose a supported audio file: WebM, Ogg, MP3, M4A, or WAV.' });
+  await mediaStore('voice', req.params.code, req.params.wid, { type, data: req.body.toString('base64') });
+  if (db.trees[req.params.code] !== req.photoTree || !req.photoTree.wishes.includes(req.photoWish)) {
+    await mediaStore('voice', req.params.code, req.params.wid, null);
+    return res.status(404).json({ error: 'This tree was deleted.' });
+  }
+  res.set(NO_STORE).json({ ok: true });
+}));
+app.delete('/api/trees/:code/wishes/:wid/voice', photoWish, photoWriter, asyncRoute(async (req, res) => {
+  await mediaStore('voice', req.params.code, req.params.wid, null);
   res.set(NO_STORE).json({ ok: true });
 }));
 
@@ -393,6 +428,9 @@ app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
     wish.canRespond = isTreeOwner && opened;
   }
   wish.canManagePhoto = isWriter;
+  wish.canManageVoice = isWriter;
+  try { wish.hasVoice = !!(await readMedia('voice', t.code, w.id)); }
+  catch (err) { wish.voiceUnavailable = true; console.error('Voice lookup failed:', err.message); }
   try { wish.hasPhoto = !!(await readPhoto(t.code, w.id)); }
   catch (err) { wish.photoUnavailable = true; console.error('Photo lookup failed:', err.message); }
   res.set(NO_STORE).json({ wish });
@@ -782,6 +820,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/app.js"></script>
 <script src="/js/chrome.js"></script>
 <script src="/js/wish-prompts.js"></script>
+<script src="/js/voice-recorder.js"></script>
 <script src="/js/tree-page.js"></script>
 </body>
 </html>`;
@@ -856,7 +895,7 @@ app.use((err, req, res, next) => {
   console.error('route error:', req.method, req.path, '-', err && err.message);
   if (res.headersSent) return next(err);
   if (req.path.startsWith('/api/')) {
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: req.path.endsWith('/photo') ? 'Photo must be 1 MB or smaller.' : 'MP3 must be 7 MB or smaller.' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: req.path.endsWith('/photo') ? 'Photo must be 1 MB or smaller.' : req.path.endsWith('/voice') ? 'Voice clip must be 2 MB or smaller.' : 'MP3 must be 7 MB or smaller.' });
     return res.status(500).json({ error: 'Something went wrong on our side. Try again in a moment.' });
   }
   res.status(500).send('<h1>Something went wrong</h1><p><a href="/">Back to the tree</a></p>');
