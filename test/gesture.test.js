@@ -17,19 +17,21 @@ function setup(options = {}) {
   video.videoWidth = 320; video.readyState = 2;
   const listeners = {};
   const document = {
-    hidden: false, head: { appendChild: script => script.onerror() }, getElementById: id => elements[id], querySelectorAll: () => [],
+    hidden: false, head: { appendChild: script => options.tracking ? script.onload() : script.onerror() }, getElementById: id => elements[id], querySelectorAll: () => [],
     addEventListener: (name, fn) => { listeners[name] = fn; },
     createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: options.frame() }) }) })
   };
-  let rafCallback;
-  const tree = { fallback: !!options.fallback, setGestureActive(active) { this.gestureActive = active; }, setWishes(w) { this.wishes = w.slice(); }, orbit(x, y) { this.moves.push([x, y]); }, moves: [] };
+  let rafCallback, handCallback, time = 0;
+  const tree = { reset() { this.resets = (this.resets || 0) + 1; }, fallback: !!options.fallback, setGestureActive(active) { this.gestureActive = active; }, setWishes(w) { this.wishes = w.slice(); }, orbit(x, y) { this.moves.push([x, y]); }, moves: [] };
   const context = { document, navigator: { mediaDevices: { getUserMedia: options.getUserMedia || (() => Promise.resolve(options.stream)) } },
     DM: { toast() {}, fitStage: () => 400 }, DMChrome: { mount() {} }, DecoArt: { ornamentIds: ['bell'] },
     GL3D: { createTree: () => tree }, requestAnimationFrame: fn => { rafCallback = fn; return 1; }, cancelAnimationFrame() {},
-    window: { addEventListener(name, fn) { listeners[name] = fn; } }, console };
+    window: { addEventListener(name, fn) { listeners[name] = fn; } },
+    performance: { now: () => time }, HandControls: { classify: () => ({ type: options.gestureType || 'palm', pinch: .4 }) }, console };
+  if (options.tracking) context.window.Hands = class { setOptions() {} onResults(fn) { handCallback = fn; } initialize() { return Promise.resolve(); } send() { return Promise.resolve(); } close() {} };
   context.window.DM = context.DM;
   vm.runInNewContext(gestureCode, context);
-  return { elements, document, listeners, tree, frame: now => rafCallback(now) };
+  return { elements, document, listeners, tree, frame: now => rafCallback(now), result: points => handCallback({ multiHandLandmarks: points ? [points] : [] }), time: n => { time = n; } };
 }
 function stream() {
   const track = { stopped: false, stop() { this.stopped = true; }, addEventListener(name, fn) { this[name] = fn; } };
@@ -175,4 +177,18 @@ test('one finger rotates and a two-finger pinch zooms without a jump', () => {
   const stopped = view.tree.camera().yaw;
   view.events.pointermove(event(1, 200, 100));
   assert.equal(view.tree.camera().yaw, stopped);
+});
+
+
+test('stationary tracked hand does not indefinitely suppress idle spin', async () => {
+  const opts = { tracking: true, stream: stream(), gestureType: 'palm', frame: () => image(null) };
+  const ui = setup(opts); await ui.elements.startCam.listeners.click();
+  const hand = Array.from({ length: 21 }, () => ({ x: .5, y: .5 }));
+  ui.time(100); ui.result(hand); assert.equal(ui.tree.gestureActive, false);
+  ui.time(4000); ui.result(hand); assert.equal(ui.tree.gestureActive, false);
+  hand[9] = { x: .35, y: .5 }; ui.result(hand); assert.ok(ui.tree.moves.length > 0);
+  opts.gestureType = 'thumbs-up'; ui.time(5000); ui.result(hand); assert.equal(ui.tree.gestureActive, true);
+  ui.time(6001); ui.result(hand); assert.equal(ui.tree.resets, 1); assert.equal(ui.tree.gestureActive, false);
+  ui.time(9000); ui.result(hand); assert.equal(ui.tree.resets, 1); assert.equal(ui.tree.gestureActive, false);
+  ui.result(null); assert.equal(ui.tree.gestureActive, false);
 });

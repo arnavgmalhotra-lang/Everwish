@@ -1077,3 +1077,13 @@ html[data-theme="light"] {
 
 .tree-countdown { margin: 4px 0 12px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--gold); font-size: .86rem; font-weight: 800; text-align: center; }
 .tree-countdown[hidden], #revealWishes[hidden], #openingCalendar[hidden] { display: none !important; }
+
+/* Shared, persistent tree backgrounds and companion for both tree views. */
+.tree-area { isolation: isolate; border-radius: 28px; overflow: hidden; }
+.tree-scene-classic { background: radial-gradient(ellipse at 50% 30%, #285744, #091d17 80%); }
+.tree-scene-starry { background: radial-gradient(ellipse at 50% 22%, #273451, #080d1c 80%); }
+.tree-scene-hearth { background: radial-gradient(ellipse at 50% 70%, #8a4832, #24141b 80%); }
+.tree-scene-snowglobe { background: radial-gradient(ellipse at 50% 30%, #527c8c, #152b38 80%); }
+.tree-scene-aurora { background: radial-gradient(ellipse at 30% 20%, #42826e, transparent 60%), linear-gradient(150deg, #25365f, #061a21); }
+.tree-scene-moonlight { background: radial-gradient(circle at 75% 18%, #bdc9e6 0, #50557d 5%, #1b2144 25%, #0b1028 80%); }
+.tree-pet { position: absolute; right: 9%; bottom: 8%; z-index: 3; font-size: clamp(2rem, 7vw, 3.8rem); line-height: 1; pointer-events: none; filter: drop-shadow(0 5px 8px rgba(0,0,0,.4)); }

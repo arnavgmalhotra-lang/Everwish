@@ -38,6 +38,7 @@
   <!-- stage: the live tree -->
   <div class="wiz-stage" id="wizStage">
     <div class="wiz-tree" id="wizTree"></div>
+    <span class="wiz-pet" id="wizPet" aria-hidden="true"></span>
     <div class="wiz-name-badge" id="wizNameBadge" hidden></div>
   </div>
 
@@ -96,6 +97,10 @@
   <section class="wiz-step" data-step="4" hidden>
     <div class="wiz-strip wiz-strip-scenes" id="sceneStrip" role="listbox" aria-label="Background"></div>
     <div class="opening-options">
+      <label for="treePet">A little companion</label>
+      <select id="treePet"><option value="none">No companion</option><option value="cat">🐈 Cat</option><option value="dog">🐕 Dog</option><option value="owl">🦉 Owl</option><option value="reindeer">🦌 Reindeer</option></select>
+      <label for="treeDedication">Dedication <span class="muted">(optional, visible to visitors)</span></label>
+      <input id="treeDedication" type="text" maxlength="140" placeholder="A little message from you">
       <label for="treeOccasion">What are you celebrating?</label>
       <select id="treeOccasion"><option value="christmas">Christmas</option><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="graduation">Graduation</option><option value="friendship">Friendship</option><option value="other">Just because</option></select>
       <label for="treeOpenDate">When should the wishes open?</label>

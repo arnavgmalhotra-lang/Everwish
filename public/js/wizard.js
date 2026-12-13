@@ -53,7 +53,7 @@
     name: '',
     style: 'forest',
     topper: 'star',
-    scene: 'classic',
+    scene: 'classic', pet: 'none', note: '',
     code: null,
     openDate: '', occasion: 'christmas'
   };
@@ -66,6 +66,9 @@
   state.openDate = christmas;
   $('treeOpenDate').addEventListener('change', e => { state.openDate = e.target.value; });
   $('treeOccasion').addEventListener('change', e => { state.occasion = e.target.value; });
+  const PET_ICONS = { none: '', cat: '🐈', dog: '🐕', owl: '🦉', reindeer: '🦌' };
+  $('treePet').addEventListener('change', e => { state.pet = e.target.value; $('wizPet').textContent = PET_ICONS[state.pet] || ''; });
+  $('treeDedication').addEventListener('input', e => { state.note = e.target.value; });
 
   const TOTAL_STEPS = 5; // steps 0..4 answer questions; 5 is the share screen
 
@@ -104,7 +107,7 @@
     { kicker: 'New tree', title: 'Name your tree', sub: 'Something your friends will recognise.', cta: 'Next' },
     { kicker: 'New tree', title: 'Choose your tree', sub: 'You can change it later in tree settings.', cta: 'Next' },
     { kicker: 'New tree', title: 'Choose a tree topper', sub: 'The finishing touch.', cta: 'Next' },
-    { kicker: 'Almost there', title: 'Make it your occasion', sub: 'Pick a background and choose when your wishes open.', cta: 'Save my tree' },
+    { kicker: 'Almost there', title: 'Make it yours', sub: 'Pick a scene, companion and opening date.', cta: 'Save my tree' },
     { kicker: 'Your tree is ready', title: 'Share your link', sub: 'Anyone with this link can hang a wish.', cta: null }
   ];
 
@@ -356,6 +359,7 @@
           topper: state.topper,
           owner: state.owner.trim(),
           openDate: state.openDate, occasion: state.occasion,
+          scene: state.scene, pet: state.pet, note: state.note,
           ownerToken: DM.deviceToken()
         }
       });

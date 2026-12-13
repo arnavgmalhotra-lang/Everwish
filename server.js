@@ -104,7 +104,8 @@ function publicTree(t) {
     owner: t.owner, note: t.note || '',
     wishCount: t.wishes.length,
     createdAt: t.createdAt,
-    openDate: t.openDate, scheduledOpening: !!t.scheduledOpening, occasion: t.occasion || 'christmas'
+    openDate: t.openDate, scheduledOpening: !!t.scheduledOpening, occasion: t.occasion || 'christmas',
+    scene: SCENES.includes(t.scene) ? t.scene : 'classic', pet: PETS.includes(t.pet) ? t.pet : 'none'
   };
 }
 function publicWish(w, viewerToken, tree) {
@@ -131,6 +132,8 @@ function tokenOf(req) {
 const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
 const STYLES = ['forest', 'ice', 'rose', 'midnight', 'candy', 'snow', 'gold', 'noel'];
 const TOPPERS = ['star', 'northstar', 'bell', 'bow', 'crown', 'snowflake'];
+const SCENES = ['classic', 'starry', 'hearth', 'snowglobe', 'aurora', 'moonlight'];
+const PETS = ['none', 'cat', 'dog', 'owl', 'reindeer'];
 const ORNAMENTS = ['bauble-red', 'bauble-blue', 'bell', 'candy-cane', 'snowflake', 'gingerbread',
   'snowman', 'santa', 'reindeer', 'penguin', 'stocking', 'gift', 'envelope', 'mittens',
   'bow', 'holly', 'pinecone', 'house', 'cocoa', 'horse'];
@@ -182,6 +185,8 @@ app.post('/api/trees', (req, res) => {
   if (!name) return res.status(400).json({ error: 'Give your tree a name.' });
   if (b.openDate != null && !validOpeningDate(b.openDate)) return res.status(400).json({ error: 'Choose a valid opening date from today through the next 10 years (UTC).' });
   if (b.occasion != null && !OCCASIONS.includes(b.occasion)) return res.status(400).json({ error: 'Choose a valid occasion.' });
+  if (b.scene != null && !SCENES.includes(b.scene)) return res.status(400).json({ error: 'Choose a valid background.' });
+  if (b.pet != null && !PETS.includes(b.pet)) return res.status(400).json({ error: 'Choose a valid tree companion.' });
   let code = code10();
   while (db.trees[code]) code = code10();
   const rawTok = String(b.ownerToken || req.get('x-deco-token') || '').replace(/^owner:/, '').slice(0, 64);
@@ -192,6 +197,7 @@ app.post('/api/trees', (req, res) => {
     topper: TOPPERS.includes(b.topper) ? b.topper : 'star',
     owner: clean(b.owner, 24) || 'Tree owner',
     note: clean(b.note, 140),
+    scene: b.scene || 'classic', pet: b.pet || 'none',
     createdAt: Date.now(),
     openDate: b.openDate || '2026-12-25',
     scheduledOpening: b.openDate != null,
@@ -217,6 +223,16 @@ app.patch('/api/trees/:code', (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
   const b = req.body || {};
+  const owner = normTok(t.ownerToken);
+  const requester = normTok(tokenOf(req));
+  if ((owner && owner !== requester) || (!owner && (b.scene != null || b.pet != null || b.note != null))) {
+    return res.status(403).json({ error: 'Only the tree owner can change these settings on their creating device.' });
+  }
+  if (b.scene != null && !SCENES.includes(b.scene)) return res.status(400).json({ error: 'Choose a valid background.' });
+  if (b.pet != null && !PETS.includes(b.pet)) return res.status(400).json({ error: 'Choose a valid tree companion.' });
+  if (b.scene != null) t.scene = b.scene;
+  if (b.pet != null) t.pet = b.pet;
+  if (b.note != null) t.note = clean(b.note, 140);
   if (b.name != null) {
     const n = clean(b.name, 40);
     if (n) t.name = n;

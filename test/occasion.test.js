@@ -22,9 +22,19 @@ test('scheduled occasions enforce dates and preserve legacy trees', async () => 
     r = await req('/api/trees', post({ name: 'Invalid', occasion: 'invalid' })); assert.equal(r.status, 400);
     const future = new Date(); future.setUTCFullYear(future.getUTCFullYear() + 1);
     const date = future.toISOString().slice(0, 10);
-    r = await req('/api/trees', post({ name: 'Birthday', owner: 'Alex', ownerToken: 'owner-token', openDate: date, occasion: 'birthday' }));
+    r = await req('/api/trees', post({ name: 'Birthday', owner: 'Alex', ownerToken: 'owner-token', openDate: date, occasion: 'birthday', scene: 'aurora', pet: 'cat', note: 'For you' }));
     assert.equal(r.status, 201); const { code, tree } = await r.json();
     assert.equal(tree.openDate, date); assert.equal(tree.occasion, 'birthday'); assert.equal(tree.scheduledOpening, true);
+    assert.equal(tree.scene, 'aurora'); assert.equal(tree.pet, 'cat'); assert.equal(tree.note, 'For you');
+    const patch = (body, token) => ({ method: 'PATCH', headers: { 'content-type': 'application/json', 'x-deco-token': token }, body: JSON.stringify(body) });
+    r = await req('/api/trees/' + code, patch({ pet: 'dog', note: 'Not mine' }, 'other-token')); assert.equal(r.status, 403);
+    r = await req('/api/trees/' + code, patch({ scene: 'bad-value' }, 'owner-token')); assert.equal(r.status, 400);
+    r = await req('/api/trees/' + code, patch({ pet: 'dog', scene: 'moonlight', note: 'Happy birthday' }, 'owner-token')); assert.equal(r.status, 200);
+    r = await req('/api/trees/' + code); const decorated = (await r.json()).tree;
+    assert.equal(decorated.pet, 'dog'); assert.equal(decorated.scene, 'moonlight'); assert.equal(decorated.note, 'Happy birthday');
+    await flushSaves();
+    const stored = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'db.json'), 'utf8')).trees[code];
+    assert.equal(stored.pet, 'dog'); assert.equal(stored.scene, 'moonlight');
     r = await req('/api/trees/' + code + '/wishes', post({ message: 'A secret!', public: true }, 'sender-token'));
     assert.equal(r.status, 201); const wish = (await r.json()).wish;
     for (const token of ['owner-token', 'someone-else']) {
