@@ -218,6 +218,7 @@
       <div class="picker" id="ornPicker"></div>
       <div class="wish-inspiration">
         <div><b>A little inspiration</b><p class="small muted" id="wishPrompt" aria-live="polite">Stuck on what to say? Try a thoughtful prompt.</p></div>
+        <label class="field"><span class="label">Prompt collection</span><select id="wishPromptCollection"><option value="general">Everyday</option><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="graduation">Graduation</option><option value="friendship">Friendship</option><option value="christmas">Christmas</option><option value="other">Celebration</option></select></label>
         <button type="button" class="chip-btn" id="wishPromptNext">Show me a prompt</button>
       </div>
       <label class="field">
@@ -231,6 +232,15 @@
       </label>
       <label class="check"><input type="checkbox" id="wishAnon"> <span>Hide my name — show me as Anonymous <span class="muted">(even to ${tree ? escapeHtml(tree.owner) : 'them'})</span></span></label>
       <label class="check"><input type="checkbox" id="wishPublic"> <span>Let others read it once wishes open <span class="muted">(public)</span></span></label>
+      <button type="button" class="chip-btn wish-preview-toggle" id="previewToggle" aria-expanded="false" aria-controls="wishPreview">Preview wish</button>
+      <section class="wish-preview" id="wishPreview" aria-label="Wish preview" hidden>
+        <h3>Wish preview</h3><p class="small muted">Only visible to you; nothing has been sent.</p>
+        <div id="previewOrnament" class="wish-preview-ornament" aria-hidden="true"></div>
+        <p><b>From: </b><span id="previewFrom"></span></p>
+        <p id="previewMessage" class="wish-preview-message"></p>
+        <p id="previewVisibility" class="small muted"></p>
+        <p class="small muted">Any photo or voice message you add later follows this wish’s privacy rules.</p>
+      </section>
       <section class="wish-draft" aria-label="Optional wish draft">
         <p class="small muted">Optional: save a draft on this browser only. Anyone using this browser may be able to read it. It is not sent to the tree until you hang your wish.</p>
         <div class="draft-actions"><button type="button" class="chip-btn" id="draftSave">Save draft on this device</button><button type="button" class="chip-btn" id="draftRestore">Restore saved draft</button><button type="button" class="chip-btn" id="draftDiscard">Discard saved draft</button></div>
@@ -249,14 +259,34 @@
         if (!b) return;
         selected = b.dataset.ornament;
         picker.querySelectorAll('.pick').forEach(p => p.classList.toggle('selected', p === b));
+        updatePreview();
       });
       const msg = backdrop.querySelector('#wishMsg');
-      WishPrompts.attach(backdrop.querySelector('#wishPromptNext'), backdrop.querySelector('#wishPrompt'));
+      WishPrompts.attach(modalBox.querySelector('#wishPromptNext'), modalBox.querySelector('#wishPrompt'), { select: modalBox.querySelector('#wishPromptCollection'), occasion: tree && tree.occasion });
       const fromEl = backdrop.querySelector('#wishFrom');
       try { fromEl.value = localStorage.getItem('deco:name') || ''; } catch (e) {}
       const count = modalBox.querySelector('#wishCountChars');
       const anon = modalBox.querySelector('#wishAnon'), publicWish = modalBox.querySelector('#wishPublic');
       const draftStatus = modalBox.querySelector('#draftStatus');
+      const preview = modalBox.querySelector('#wishPreview'), previewToggle = modalBox.querySelector('#previewToggle');
+      function updatePreview() {
+        if (preview.hidden) return;
+        const d = WishPreview.details({ message: msg.value, from: fromEl.value, anonymous: anon.checked, public: publicWish.checked });
+        modalBox.querySelector('#previewFrom').textContent = d.from;
+        modalBox.querySelector('#previewMessage').textContent = d.message || 'Your wish will appear here.';
+        modalBox.querySelector('#previewVisibility').textContent = d.visibility;
+        modalBox.querySelector('#previewOrnament').innerHTML = DecoArt.ornamentSVG(selected);
+      }
+      previewToggle.addEventListener('click', () => {
+        preview.hidden = !preview.hidden;
+        previewToggle.setAttribute('aria-expanded', String(!preview.hidden));
+        previewToggle.textContent = preview.hidden ? 'Preview wish' : 'Hide preview';
+        updatePreview();
+      });
+      msg.addEventListener('input', updatePreview);
+      fromEl.addEventListener('input', updatePreview);
+      anon.addEventListener('change', updatePreview);
+      publicWish.addEventListener('change', updatePreview);
       // Accessing localStorage itself may throw in restricted browser contexts.
       function storage() { try { return window.localStorage; } catch (e) { return null; } }
       const updateCount = () => { count.textContent = msg.value.length + '/500'; };
@@ -271,7 +301,7 @@
         if (!result.draft) { draftStatus.textContent = 'No saved draft for this tree on this browser.'; return; }
         if (msg.value && !confirm('Replace the current message and settings with your saved draft?')) return;
         const d = result.draft; msg.value = d.message; fromEl.value = d.from; selected = d.ornament; anon.checked = d.anonymous; publicWish.checked = d.public;
-        paint(); updateCount(); draftStatus.textContent = 'Draft restored. Check its privacy setting before hanging your wish.'; msg.focus();
+        paint(); updateCount(); updatePreview(); draftStatus.textContent = 'Draft restored. Check its privacy setting before hanging your wish.'; msg.focus();
       });
       modalBox.querySelector('#draftDiscard').addEventListener('click', () => {
         if (!confirm('Discard the saved draft on this browser? Your current writing will remain in the form.')) return;

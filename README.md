@@ -194,3 +194,11 @@ In the wish composer, **Save draft on this device** explicitly stores the messag
 ### Find wishes
 
 Use the sender search, availability filter and ordering controls above the wish list to navigate larger trees. Search uses only the sender labels already displayed on the page (anonymous senders remain anonymous; your own wish is labeled “You”). “Available to me” follows your current permissions, including opening rules; it does not unlock wishes. The controls filter the list in your browser and do not alter the 3D tree or the stored order. No search is sent to the server.
+
+### Occasion-specific writing inspiration
+
+The wish composer suggests a prompt collection matching the tree's occasion, with optional collections for birthdays, anniversaries, graduations, friendship, Christmas, other celebrations and everyday wishes. Visitors can switch collections and cycle through questions. Prompts are optional, run locally, and never insert or replace text in a wish.
+
+### Preview a wish
+
+Before hanging a wish, use **Preview wish** to review the ornament, displayed sender name, message and visibility. The preview stays in the browser, updates as you edit and does not save or send the wish. Public wishes can be read by other visitors after opening; private wishes cannot. The sender and tree owner's access follows the existing opening rules. Photos and voice messages attached later inherit the wish's visibility.

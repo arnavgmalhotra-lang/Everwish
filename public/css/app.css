@@ -1140,3 +1140,13 @@ html[data-theme="light"] {
 .wish-finder .field { flex: 1 1 170px; margin: 0; min-width: 0; }
 .wish-finder input, .wish-finder select { width: 100%; }
 #wishResults { margin: 10px auto 0; }
+
+.wish-inspiration .field { flex: 1 1 160px; margin: 0; }
+.wish-inspiration select { width: 100%; }
+
+.wish-preview-toggle { margin-top: 14px; }
+.wish-preview { margin-top: 12px; padding: 16px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.wish-preview[hidden] { display: none; }
+.wish-preview h3, .wish-preview p { margin: 6px 0; }
+.wish-preview-ornament svg { width: 44px; height: 44px; }
+.wish-preview-message { white-space: pre-wrap; overflow-wrap: anywhere; }
