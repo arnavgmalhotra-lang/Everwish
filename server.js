@@ -269,7 +269,101 @@ app.post('/api/trees/:code/wishes', (req, res) => {
   res.status(201).json({ wish: { id: w.id, ornament: w.ornament } });
 });
 
-app.get('/api/trees/:code/wishes/:wid', (req, res) => {
+// Photos live separately from the tree database so a single upload does not
+// rewrite all wishes. They are never served by express.static.
+const PHOTO_LIMIT = 1024 * 1024;
+const PHOTO_DIR = path.join(DATA_DIR, 'wish-photos');
+const photoKey = (code, id) => 'wishbough:photo:' + code + ':' + id;
+function photoFile(code, id) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(code) || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid photo identifier');
+  return path.join(PHOTO_DIR, code + '_' + id + '.json');
+}
+async function photoStore(code, id, value) {
+  if (USE_KV) {
+    const r = await kvCommand(value ? ['SET', photoKey(code, id), JSON.stringify(value)] : ['DEL', photoKey(code, id)]);
+    if (r.error) throw new Error('Photo storage failed');
+    return;
+  }
+  const filename = photoFile(code, id);
+  if (!value) { await fs.promises.rm(filename, { force: true }); return; }
+  await fs.promises.mkdir(PHOTO_DIR, { recursive: true });
+  const temp = filename + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
+  try {
+    await fs.promises.writeFile(temp, JSON.stringify(value), { mode: 0o600 });
+    await fs.promises.rename(temp, filename);
+  } finally { await fs.promises.rm(temp, { force: true }); }
+}
+async function readPhoto(code, id) {
+  if (USE_KV) {
+    const r = await kvCommand(['GET', photoKey(code, id)]);
+    if (r.error) throw new Error('Photo storage failed');
+    return r.result ? JSON.parse(r.result) : null;
+  }
+  try { return JSON.parse(await fs.promises.readFile(photoFile(code, id), 'utf8')); }
+  catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+}
+async function deleteTreePhotos(tree) {
+  if (USE_KV) {
+    const keys = tree.wishes.map(w => photoKey(tree.code, w.id));
+    for (let i = 0; i < keys.length; i += 100) {
+      const r = await kvCommand(['DEL', ...keys.slice(i, i + 100)]);
+      if (r.error) throw new Error('Photo cleanup failed');
+    }
+  } else {
+    for (const w of tree.wishes) await photoStore(tree.code, w.id, null);
+  }
+}
+function photoType(data) {
+  if (!Buffer.isBuffer(data)) return null;
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png';
+  if (data.length >= 3 && data[0] === 255 && data[1] === 216 && data[2] === 255) return 'image/jpeg';
+  if (data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
+function photoWish(req, res, next) {
+  const tree = db.trees[req.params.code];
+  if (!tree) return res.status(404).json({ error: 'Tree not found.' });
+  const wish = tree.wishes.find(w => w.id === req.params.wid);
+  if (!wish) return res.status(404).json({ error: 'Wish not found.' });
+  req.photoTree = tree; req.photoWish = wish;
+  next();
+}
+function canReadWish(tree, wish, token) {
+  const writer = !!token && token === wish.senderToken;
+  const owner = !!token && !!normTok(token) && normTok(token) === normTok(tree.ownerToken);
+  const opened = treeGloballyOpen(tree);
+  return writer || (owner && (!tree.scheduledOpening || opened)) || (wish.public && opened);
+}
+function photoWriter(req, res, next) {
+  const token = tokenOf(req);
+  if (!token || token !== req.photoWish.senderToken) return res.status(403).json({ error: 'Only the wish sender can change its photo.' });
+  next();
+}
+app.get('/api/trees/:code/wishes/:wid/photo', photoWish, asyncRoute(async (req, res) => {
+  if (!canReadWish(req.photoTree, req.photoWish, tokenOf(req))) return res.status(403).json({ error: 'This wish photo is private or still sealed.' });
+  const photo = await readPhoto(req.params.code, req.params.wid);
+  if (!photo) return res.status(404).json({ error: 'No photo attached.' });
+  res.set({ 'Content-Type': photo.type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+  res.send(Buffer.from(photo.data, 'base64'));
+}));
+app.put('/api/trees/:code/wishes/:wid/photo', photoWish, photoWriter, express.raw({ type: 'application/octet-stream', limit: PHOTO_LIMIT }), asyncRoute(async (req, res) => {
+  if (!USE_KV && (process.env.RENDER || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)) return res.status(503).json({ error: 'Photo uploads need Upstash configured so they survive restarts.' });
+  const type = photoType(req.body);
+  if (!type) return res.status(400).json({ error: 'Choose a JPEG, PNG, or WebP photo.' });
+  await photoStore(req.params.code, req.params.wid, { type, data: req.body.toString('base64') });
+  if (db.trees[req.params.code] !== req.photoTree || !req.photoTree.wishes.includes(req.photoWish)) {
+    await photoStore(req.params.code, req.params.wid, null);
+    return res.status(404).json({ error: 'This tree was deleted.' });
+  }
+  res.set(NO_STORE).json({ ok: true });
+}));
+app.delete('/api/trees/:code/wishes/:wid/photo', photoWish, photoWriter, asyncRoute(async (req, res) => {
+  await photoStore(req.params.code, req.params.wid, null);
+  res.set(NO_STORE).json({ ok: true });
+}));
+
+app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
   const w = t.wishes.find(x => x.id === req.params.wid);
@@ -298,8 +392,11 @@ app.get('/api/trees/:code/wishes/:wid', (req, res) => {
     wish.response = w.response || null;
     wish.canRespond = isTreeOwner && opened;
   }
+  wish.canManagePhoto = isWriter;
+  try { wish.hasPhoto = !!(await readPhoto(t.code, w.id)); }
+  catch (err) { wish.photoUnavailable = true; console.error('Photo lookup failed:', err.message); }
   res.set(NO_STORE).json({ wish });
-});
+}));
 
 const WISH_REACTIONS = ['', '❤️', '💛', '✨', '😊', '🥹'];
 app.put('/api/trees/:code/wishes/:wid/response', (req, res) => {
@@ -584,12 +681,14 @@ app.post('/api/admin/trees/:code/open', requireAdmin, (req, res) => {
   res.json({ ok: true, autoOpen: t.autoOpen });
 });
 
-app.delete('/api/admin/trees/:code', requireAdmin, (req, res) => {
-  if (!db.trees[req.params.code]) return res.status(404).json({ error: 'Tree not found' });
+app.delete('/api/admin/trees/:code', requireAdmin, asyncRoute(async (req, res) => {
+  const tree = db.trees[req.params.code];
+  if (!tree) return res.status(404).json({ error: 'Tree not found' });
+  await deleteTreePhotos(tree);
   delete db.trees[req.params.code];
   save();
   res.json({ ok: true });
-});
+}));
 
 app.get('/api/admin/export', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
   res.set('Content-Type', 'application/json');
@@ -757,7 +856,7 @@ app.use((err, req, res, next) => {
   console.error('route error:', req.method, req.path, '-', err && err.message);
   if (res.headersSent) return next(err);
   if (req.path.startsWith('/api/')) {
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'MP3 must be 7 MB or smaller.' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: req.path.endsWith('/photo') ? 'Photo must be 1 MB or smaller.' : 'MP3 must be 7 MB or smaller.' });
     return res.status(500).json({ error: 'Something went wrong on our side. Try again in a moment.' });
   }
   res.status(500).send('<h1>Something went wrong</h1><p><a href="/">Back to the tree</a></p>');

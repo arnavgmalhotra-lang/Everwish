@@ -158,8 +158,11 @@
   /* --------------------------------- modal --------------------------------- */
   let backdrop = null;
   function modal(html, onOpen) {
-    if (backdrop) backdrop.remove();
+    if (backdrop) { if (backdrop.releasePhotos) backdrop.releasePhotos(); backdrop.remove(); }
     const box = document.createElement('div');
+    const photoURLs = new Set();
+    box.trackPhoto = url => photoURLs.add(url);
+    box.releasePhotos = () => { photoURLs.forEach(url => URL.revokeObjectURL(url)); photoURLs.clear(); };
     backdrop = box;
     box.className = 'modal-backdrop';
     box.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
@@ -167,6 +170,7 @@
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add('open'));
     const close = () => {
+      box.releasePhotos();
       box.classList.remove('open');
       setTimeout(() => box.remove(), 220);
       if (backdrop === box) backdrop = null;
@@ -206,7 +210,7 @@
       <label class="check"><input type="checkbox" id="wishAnon"> <span>Hide my name — show me as Anonymous <span class="muted">(even to ${tree ? escapeHtml(tree.owner) : 'them'})</span></span></label>
       <label class="check"><input type="checkbox" id="wishPublic"> <span>Let others read it once wishes open <span class="muted">(public)</span></span></label>
       <button class="btn btn-primary btn-wide" id="hangSubmit" style="margin-top:10px">Hang my wish</button>
-      <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree.</p>`;
+      <p class="small muted" style="text-align:center;margin:12px 0 0">One wish per friend per tree. After sending, open your wish to add an optional photo.</p>`;
     modal(html, close => {
       let selected = suggested;
       const picker = backdrop.querySelector('#ornPicker');
@@ -275,6 +279,17 @@
     }
   }
 
+  async function photoRequest(wid, method, file) {
+    const res = await fetch(`/api/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/photo`, {
+      method, headers: { 'x-deco-token': DM.deviceToken(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Photo request failed. Please try again.');
+    }
+    return res;
+  }
+
   /* ------------------------------- open a wish ----------------------------- */
   async function openWish(wid, sequence) {
     if (!wid) return;
@@ -291,6 +306,17 @@
         const w = d.wish;
         const reply = w.response;
         const hasPrivateAccess = Object.prototype.hasOwnProperty.call(w, 'response');
+        const photoHtml = (w.hasPhoto || w.canManagePhoto || w.photoUnavailable) ? `
+          <section class="wish-photo" aria-label="Wish photo">
+            <h3>Wish photo</h3>
+            ${w.hasPhoto ? '<p class="small muted" id="photoLoading">Loading photo…</p><img id="wishPhotoPreview" alt="Photo attached to this wish" hidden>' : ''}
+            ${w.photoUnavailable ? '<p class="small muted">Photo storage is temporarily unavailable. Try again later.</p>' : ''}
+            ${w.canManagePhoto ? `<p class="small muted">Add one JPEG, PNG or WebP up to 1 MB. The photo follows your wish’s privacy setting; if your wish is public, the photo becomes public when the tree opens. Photos may contain location metadata.</p>
+              <label class="field"><span class="label">${w.hasPhoto ? 'Replace photo' : 'Choose a photo'}</span><input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+              <div class="response-actions"><button class="btn btn-primary btn-sm" id="photoSave" type="button">${w.hasPhoto ? 'Replace photo' : 'Upload photo'}</button>${w.hasPhoto ? '<button class="btn btn-ghost btn-sm" id="photoRemove" type="button">Remove photo</button>' : ''}</div>
+              <p class="small muted">Only upload photos you have permission to share. On Render, photo uploads require Upstash storage.</p>` : ''}
+            <p id="photoStatus" class="small muted" aria-live="polite"></p>
+          </section>` : '';
         const reactions = ['', '❤️', '💛', '✨', '😊', '🥹'];
         const responseHtml = hasPrivateAccess ? `
           <section class="wish-response" aria-label="Private reply">
@@ -308,8 +334,45 @@
           <h2 style="margin-top:6px">From ${escapeHtml(w.from)}</h2>
           <p class="wish-msg">${escapeHtml(w.message).replace(/\n/g, '<br>')}</p>
           <p class="small muted">Hung with love · ${wishesOpen ? 'opened with love' : 'opens ' + escapeHtml(openLabel())}</p>
+          ${photoHtml}
           ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
+        if (w.hasPhoto) {
+          photoRequest(wid, 'GET').then(res => res.blob()).then(blob => {
+            if (backdrop !== modalBox) return;
+            const url = URL.createObjectURL(blob); modalBox.trackPhoto(url);
+            const img = modalBox.querySelector('#wishPhotoPreview');
+            img.src = url; img.hidden = false;
+            modalBox.querySelector('#photoLoading').textContent = '';
+          }).catch(err => {
+            if (backdrop === modalBox) modalBox.querySelector('#photoLoading').textContent = err.message;
+          });
+        }
+        const photoSave = modalBox.querySelector('#photoSave');
+        const photoRemove = modalBox.querySelector('#photoRemove');
+        async function changePhoto(remove) {
+          const status = modalBox.querySelector('#photoStatus');
+          const file = modalBox.querySelector('#photoFile').files[0];
+          if (remove && !confirm('Remove this photo from your wish?')) return;
+          if (!remove && !file) { status.textContent = 'Choose a photo first.'; return; }
+          if (!remove && file.size > 1024 * 1024) { status.textContent = 'Photo must be 1 MB or smaller.'; return; }
+          if (photoSave) photoSave.disabled = true;
+          if (photoRemove) photoRemove.disabled = true;
+          status.textContent = remove ? 'Removing…' : 'Uploading…';
+          try {
+            await photoRequest(wid, remove ? 'DELETE' : 'PUT', remove ? null : file);
+            if (backdrop !== modalBox) return;
+            toast(remove ? 'Photo removed' : 'Photo saved');
+            close(); openWish(wid, sequence);
+          } catch (err) {
+            if (backdrop !== modalBox) return;
+            status.textContent = err.message;
+            if (photoSave) photoSave.disabled = false;
+            if (photoRemove) photoRemove.disabled = false;
+          }
+        }
+        if (photoSave) photoSave.addEventListener('click', () => changePhoto(false));
+        if (photoRemove) photoRemove.addEventListener('click', () => changePhoto(true));
         const saveReply = modalBox.querySelector('#replySave');
         const removeReply = modalBox.querySelector('#replyClear');
         async function sendReply(remove) {

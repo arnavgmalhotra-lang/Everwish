@@ -160,3 +160,9 @@ The creation wizard lets owners choose a background, a cat, dog, owl or reindeer
 ### Private wish replies
 
 After a tree opens, its owner can add, edit or remove a reaction and a short reply to each wish. The reply is private to the owner and the wish's sender, even when the wish itself is public. Both need to use the same browser/device identity used to create the tree or send the wish; there are no accounts or reply notifications. Senders can return to the tree link and open their own wish to check for a reply. Replies are stored with tree data, so Render requires the existing Upstash configuration for persistence.
+
+### Photo wishes
+
+After hanging a wish, the sender can reopen it on the same browser and device and add, replace or remove one JPEG, PNG or WebP photo (up to 1 MB). Photo access follows the wish's privacy and opening rules: the sender can view it; the owner can view it when the wish is available to them; and other visitors can view it after opening only if the sender marked the wish public. Photo uploads can include location or other metadata; upload only content you have permission to share. Tree deletion removes its photos.
+
+On Render (or serverless hosting), uploads require the existing Upstash Redis environment variables; the app refuses uploads without them to prevent silent loss on restart. Local development uses ignored files under `data/wish-photos`. Photos count toward Upstash storage, request and bandwidth limits and may incur charges depending on the plan. The admin JSON backup does **not** contain the separately stored photos, so retain your own copies. Voice and video wishes are not yet implemented.
