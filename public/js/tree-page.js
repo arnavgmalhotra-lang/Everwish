@@ -283,19 +283,61 @@
     modal(`<div class="wish-view"><div class="big-orn">${local ? DecoArt.ornamentSVG(local.ornament) : ''}</div>
       <h2 style="margin-top:6px">${local ? (mineWish ? 'Your wish' : 'From ' + escapeHtml(local.from)) : 'A wish'}</h2>
       <p class="muted" id="wishBodyLine">Opening…</p></div>`, async close => {
-      const body = backdrop.querySelector('#wishBodyLine');
+      const modalBox = backdrop;
+      const body = modalBox.querySelector('#wishBodyLine');
       try {
         const d = await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}`);
+        if (backdrop !== modalBox) return;
         const w = d.wish;
-        backdrop.querySelector('.wish-view').innerHTML = `
+        const reply = w.response;
+        const hasPrivateAccess = Object.prototype.hasOwnProperty.call(w, 'response');
+        const reactions = ['', '❤️', '💛', '✨', '😊', '🥹'];
+        const responseHtml = hasPrivateAccess ? `
+          <section class="wish-response" aria-label="Private reply">
+            <h3>${w.canRespond ? 'Your private reply' : 'Reply from the tree owner'}</h3>
+            ${w.canRespond ? `
+              <p class="small muted">Only you and the wish sender can see this reply, even if the wish is public. The sender must return on the same device/browser.</p>
+              <label class="field"><span class="label">Reaction</span><select id="replyReaction">${reactions.map(r => `<option value="${escapeHtml(r)}" ${r === (reply ? reply.reaction : '') ? 'selected' : ''}>${r || 'No reaction'}</option>`).join('')}</select></label>
+              <label class="field"><span class="label">Message (optional)</span><textarea id="replyMessage" maxlength="280" placeholder="Say thank you…">${escapeHtml(reply ? reply.message : '')}</textarea></label>
+              <div class="response-actions"><button class="btn btn-primary btn-sm" type="button" id="replySave">Save reply</button>${reply ? '<button class="btn btn-ghost btn-sm" type="button" id="replyClear">Remove reply</button>' : ''}</div>
+              <p class="small muted" id="replyStatus" aria-live="polite"></p>` :
+              reply ? `<p>${escapeHtml(reply.reaction)} ${escapeHtml(reply.message).replace(/\n/g, '<br>')}</p>` : '<p class="small muted">No reply yet. Check back later.</p>'}
+          </section>` : '';
+        modalBox.querySelector('.wish-view').innerHTML = `
           <div class="big-orn">${DecoArt.ornamentSVG(w.ornament)}</div>
           <h2 style="margin-top:6px">From ${escapeHtml(w.from)}</h2>
           <p class="wish-msg">${escapeHtml(w.message).replace(/\n/g, '<br>')}</p>
           <p class="small muted">Hung with love · ${wishesOpen ? 'opened with love' : 'opens ' + escapeHtml(openLabel())}</p>
+          ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
-        const nextWish = backdrop.querySelector('#nextWish');
+        const saveReply = modalBox.querySelector('#replySave');
+        const removeReply = modalBox.querySelector('#replyClear');
+        async function sendReply(remove) {
+          if (remove && !confirm('Remove this private reply?')) return;
+          const status = modalBox.querySelector('#replyStatus');
+          if (saveReply) saveReply.disabled = true;
+          if (removeReply) removeReply.disabled = true;
+          status.textContent = 'Saving…';
+          try {
+            await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/response`, {
+              method: 'PUT', body: { reaction: remove ? '' : modalBox.querySelector('#replyReaction').value, message: remove ? '' : modalBox.querySelector('#replyMessage').value }
+            });
+            if (backdrop !== modalBox) return;
+            toast(remove ? 'Reply removed' : 'Private reply saved');
+            close(); openWish(wid, sequence);
+          } catch (err) {
+            if (backdrop !== modalBox) return;
+            status.textContent = err.message || 'Could not save your reply.';
+            if (saveReply) saveReply.disabled = false;
+            if (removeReply) removeReply.disabled = false;
+          }
+        }
+        if (saveReply) saveReply.addEventListener('click', () => sendReply(false));
+        if (removeReply) removeReply.addEventListener('click', () => sendReply(true));
+        const nextWish = modalBox.querySelector('#nextWish');
         if (nextWish) nextWish.addEventListener('click', () => { close(); openWish(sequence[0], sequence.slice(1)); });
       } catch (err) {
+        if (backdrop !== modalBox) return;
         if (err.status === 403 && err.data && err.data.sealed === false) {
           body.textContent = 'This wish is private to the tree owner and its sender.';
         } else if (err.status === 403) {

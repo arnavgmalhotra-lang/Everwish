@@ -44,9 +44,29 @@ test('scheduled occasions enforce dates and preserve legacy trees', async () => 
       const result = await r.json(); assert.equal(result.open, false); assert.equal(result.wishes[0].opened, false); assert.equal(result.wishes[0].message, undefined);
     }
     r = await req('/api/trees/' + code + '/wishes/' + wish.id, { headers: { 'x-deco-token': 'sender-token' } }); assert.equal(r.status, 200);
+    const responsePath = '/api/trees/' + code + '/wishes/' + wish.id + '/response';
+    const reply = (body, token) => ({ method: 'PUT', headers: { 'content-type': 'application/json', 'x-deco-token': token }, body: JSON.stringify(body) });
+    r = await req(responsePath, reply({ reaction: '❤️', message: 'Thank you!' }, 'owner-token')); assert.equal(r.status, 403);
+    r = await req(responsePath, reply({ reaction: '❤️', message: 'I am not the owner' }, 'sender-token')); assert.equal(r.status, 403);
     r = await req('/api/trees/' + code + '/open', post({})); assert.equal(r.status, 403);
     r = await req('/api/admin/trees/' + code + '/open', { method: 'POST', headers: { 'x-admin-token': 'test-admin' } }); assert.equal(r.status, 200);
     r = await req('/api/trees/' + code + '/wishes/' + wish.id, { headers: { 'x-deco-token': 'owner-token' } }); assert.equal(r.status, 200);
+    r = await req(responsePath, reply({ reaction: '<script>', message: 'Hi' }, 'owner-token')); assert.equal(r.status, 400);
+    r = await req(responsePath, reply({ reaction: '❤️', message: 'x'.repeat(281) }, 'owner-token')); assert.equal(r.status, 400);
+    r = await req(responsePath, reply({ reaction: '❤️', message: 'Thank you for the wish!' }, 'owner-token')); assert.equal(r.status, 200);
+    await flushSaves();
+    const replyDb = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'db.json'), 'utf8'));
+    assert.equal(replyDb.trees[code].wishes[0].response.message, 'Thank you for the wish!');
+    for (const token of ['owner-token', 'sender-token']) {
+      r = await req('/api/trees/' + code + '/wishes/' + wish.id, { headers: { 'x-deco-token': token } });
+      const detail = (await r.json()).wish; assert.equal(detail.response.message, 'Thank you for the wish!');
+      assert.equal(detail.canRespond, token === 'owner-token');
+    }
+    r = await req('/api/trees/' + code + '/wishes/' + wish.id, { headers: { 'x-deco-token': 'someone-else' } });
+    const publicDetail = (await r.json()).wish; assert.equal(publicDetail.message, 'A secret!'); assert.equal(Object.hasOwn(publicDetail, 'response'), false);
+    r = await req('/api/trees/' + code); const publicList = await r.json(); assert.equal(Object.hasOwn(publicList.wishes[0], 'response'), false);
+    r = await req(responsePath, reply({ reaction: '', message: '' }, 'owner-token')); assert.equal(r.status, 200); assert.equal((await r.json()).response, null);
+    r = await req('/api/trees/' + code + '/wishes/' + wish.id, { headers: { 'x-deco-token': 'sender-token' } }); assert.equal((await r.json()).wish.response, null);
     // A date that starts today in UTC has already reached its opening time.
     const today = new Date().toISOString().slice(0, 10);
     r = await req('/api/trees', post({ name: 'Opens today', ownerToken: 'today-owner', openDate: today, occasion: 'friendship' }));

@@ -288,13 +288,37 @@ app.get('/api/trees/:code/wishes/:wid', (req, res) => {
       from: w.anonymous ? 'Anonymous' : w.from
     });
   }
-  res.set(NO_STORE).json({
-    wish: {
-      id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
-      ornament: w.ornament, message: w.message,
-      createdAt: w.createdAt, opened: true
-    }
-  });
+  const wish = {
+    id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
+    ornament: w.ornament, message: w.message,
+    createdAt: w.createdAt, opened: true
+  };
+  // A reply is private even when the original wish was made public.
+  if (isWriter || isTreeOwner) {
+    wish.response = w.response || null;
+    wish.canRespond = isTreeOwner && opened;
+  }
+  res.set(NO_STORE).json({ wish });
+});
+
+const WISH_REACTIONS = ['', '❤️', '💛', '✨', '😊', '🥹'];
+app.put('/api/trees/:code/wishes/:wid/response', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const w = t.wishes.find(x => x.id === req.params.wid);
+  if (!w) return res.status(404).json({ error: 'Wish not found' });
+  const owner = normTok(t.ownerToken);
+  if (!owner || owner !== normTok(tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can reply.' });
+  if (!treeGloballyOpen(t)) return res.status(403).json({ error: 'You can reply once the tree has opened.' });
+  const body = req.body || {};
+  if (typeof body.message !== 'string' || typeof body.reaction !== 'string' || !WISH_REACTIONS.includes(body.reaction) || body.message.length > 280) {
+    return res.status(400).json({ error: 'Choose a valid reaction and a reply of up to 280 characters.' });
+  }
+  const message = body.message.trim();
+  if (!message && !body.reaction) delete w.response;
+  else w.response = { message, reaction: body.reaction, updatedAt: Date.now() };
+  save();
+  res.set(NO_STORE).json({ response: w.response || null });
 });
 
 /* ------------------------------ santa ------------------------------ */
