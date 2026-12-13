@@ -1087,3 +1087,15 @@ html[data-theme="light"] {
 .tree-scene-aurora { background: radial-gradient(ellipse at 30% 20%, #42826e, transparent 60%), linear-gradient(150deg, #25365f, #061a21); }
 .tree-scene-moonlight { background: radial-gradient(circle at 75% 18%, #bdc9e6 0, #50557d 5%, #1b2144 25%, #0b1028 80%); }
 .tree-pet { position: absolute; right: 9%; bottom: 8%; z-index: 3; font-size: clamp(2rem, 7vw, 3.8rem); line-height: 1; pointer-events: none; filter: drop-shadow(0 5px 8px rgba(0,0,0,.4)); }
+
+/* Let the homepage badge float beyond the arched frame without clipping the
+   tree: the canvas keeps the arch while its label remains fully readable. */
+.hero .stage-3d { overflow: visible; }
+.hero .stage-3d canvas, .hero .stage-3d .gl-fallback { border-radius: inherit; overflow: hidden; }
+.hero .hero-badge { z-index: 2; max-width: calc(100% - 24px); }
+.wish-response { margin: 18px 0 12px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-2); text-align: left; }
+.wish-response h3 { font: 800 .95rem var(--font); margin: 0 0 8px; }
+.wish-response p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.wish-response textarea, .wish-response select { width: 100%; min-width: 0; padding: 10px 12px; color: var(--ink); background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: 12px; font: inherit; font-size: 16px; }
+.wish-response textarea { min-height: 85px; resize: vertical; }
+.wish-response .response-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

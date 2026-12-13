@@ -156,3 +156,7 @@ Existing trees keep their earlier opening and owner-access behavior. Trees creat
 ### Tree personalization
 
 The creation wizard lets owners choose a background, a cat, dog, owl or reindeer companion, and an optional public dedication. These choices are saved with the tree and shown to visitors in both 3D and illustration view. The creating device can change them using **Redecorate**. For safety, changes to a tree with an owner token require that token; legacy trees without one cannot change the new personalization settings. As with other tree data on Render, Upstash must be configured to keep these settings across restarts and redeploys.
+
+### Private wish replies
+
+After a tree opens, its owner can add, edit or remove a reaction and a short reply to each wish. The reply is private to the owner and the wish's sender, even when the wish itself is public. Both need to use the same browser/device identity used to create the tree or send the wish; there are no accounts or reply notifications. Senders can return to the tree link and open their own wish to check for a reply. Replies are stored with tree data, so Render requires the existing Upstash configuration for persistence.
