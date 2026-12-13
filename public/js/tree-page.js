@@ -144,10 +144,10 @@
     const items = wishes.map(w => {
       const mineWish = w.preview != null;
       const openWishNow = w.opened;
-      return `<li class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
+      return `<li><button type="button" class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
         ${DecoArt.ornamentSVG(w.ornament)}
         <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">${mineWish ? '· your wish' : openWishNow ? '· open · read it' : wishesOpen ? '· private' : '· sealed'}</span></span>
-      </li>`;
+      </button></li>`;
     }).join('');
     el.sealedList.innerHTML = items || '<li class="muted" style="list-style:none;font-weight:700">No ornaments yet. Be the first friend to hang a wish!</li>';
     el.sealedList.querySelectorAll('.sealed-item').forEach(li => {
@@ -158,30 +158,38 @@
   /* --------------------------------- modal --------------------------------- */
   let backdrop = null;
   function modal(html, onOpen) {
-    if (backdrop) { if (backdrop.releasePhotos) backdrop.releasePhotos(); backdrop.remove(); }
+    const opener = backdrop ? backdrop.opener : document.activeElement;
+    if (backdrop) backdrop.dismiss(false, true);
     const box = document.createElement('div');
     const photoURLs = new Set(), cleanups = new Set();
+    box.opener = opener;
     box.trackPhoto = url => photoURLs.add(url);
     box.onClose = fn => cleanups.add(fn);
     box.releasePhotos = () => { cleanups.forEach(fn => fn()); cleanups.clear(); photoURLs.forEach(url => URL.revokeObjectURL(url)); photoURLs.clear(); };
     backdrop = box;
     box.className = 'modal-backdrop';
-    box.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" tabindex="-1">
       <button class="close" aria-label="Close">✕</button>${html}</div>`;
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add('open'));
-    const close = () => {
+    const dialog = box.querySelector('.modal');
+    const heading = dialog.querySelector('h2');
+    dialog.setAttribute('aria-label', heading ? heading.textContent : 'Wishbough dialog');
+    let disposeFocus = () => {}, closed = false;
+    const dismiss = (restore = true, immediate = false) => {
+      if (closed) return; closed = true;
+      disposeFocus(restore);
       box.releasePhotos();
       box.classList.remove('open');
-      setTimeout(() => box.remove(), 220);
+      if (immediate) box.remove(); else setTimeout(() => box.remove(), 220);
       if (backdrop === box) backdrop = null;
-      document.removeEventListener('keydown', onKey, true);
-      if (location.hash === '#hang') history.replaceState(null, '', location.pathname);
+      if (restore && location.hash === '#hang') history.replaceState(null, '', location.pathname);
     };
-    const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => dismiss();
+    box.dismiss = dismiss;
     box.addEventListener('click', e => { if (e.target === box) close(); });
     box.querySelector('.close').addEventListener('click', close);
-    document.addEventListener('keydown', onKey, true);
+    disposeFocus = DialogFocus.attach(dialog, document, close, opener);
     box.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML = icon(n.dataset.icon); });
     if (onOpen) onOpen(close);
     return close;
@@ -363,6 +371,7 @@
           ${voiceHtml}
           ${responseHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
+        modalBox.querySelector('.modal').setAttribute('aria-label', 'Wish from ' + w.from);
         if (w.hasPhoto) {
           photoRequest(wid, 'GET').then(res => res.blob()).then(blob => {
             if (backdrop !== modalBox) return;

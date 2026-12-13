@@ -1118,3 +1118,10 @@ html[data-theme="light"] {
 
 .invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .invite-actions [hidden] { display: none; }
+
+.sealed-item { width: 100%; font-family: inherit; }
+.sealed-item:focus-visible, .modal :focus-visible { outline: 3px solid var(--gold, #d69e42); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop, .modal { transition: none; }
+  .sealed-item:hover { transform: none; }
+}

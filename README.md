@@ -177,3 +177,7 @@ Voice wishes follow the same opening and privacy rules as their wish: public wis
 ### Invite friends
 
 Use **Invite friends** on a tree to edit an invitation, share through the device's share sheet where supported, or copy the invitation or link. If automatic copying is blocked, the message and link can be selected manually. The invitation contains the tree name, opening status and public tree link, not wish contents or device tokens. Anyone with the link can visit the tree; existing wish privacy and opening rules still apply. The app does not send invitations or track delivery.
+
+### Keyboard access to tree wishes
+
+The wish list uses keyboard-operable buttons as an alternative to selecting ornaments in the 3D or illustration views. Tree-page dialogs move focus inside, keep Tab and Shift+Tab within the dialog, close with Escape, and return focus to the opener when possible. Dialog animation follows the reduced-motion preference. The 3D tree itself still requires pointer/touch interaction for rotation; these changes do not replace assistive-technology testing.
