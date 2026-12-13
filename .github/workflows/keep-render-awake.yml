@@ -1,0 +1,21 @@
+name: Render health check
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Ping Wishbough
+        env:
+          RENDER_SITE_URL: ${{ vars.RENDER_SITE_URL }}
+        run: node scripts/ping-render.js
