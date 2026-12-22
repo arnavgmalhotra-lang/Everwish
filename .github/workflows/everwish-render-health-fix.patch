@@ -1,0 +1,117 @@
+diff --git a/scripts/ping-render.js b/scripts/ping-render.js
+index 077e096..ba58b9e 100644
+--- a/scripts/ping-render.js
++++ b/scripts/ping-render.js
+@@ -12,18 +12,57 @@ function healthUrl(site) {
+   return new URL('/api/health', parsed.origin).href;
+ }
+ 
+-async function ping(site, fetcher = fetch) {
++const DEFAULT_TIMEOUT_MS = 110000;
++const DEFAULT_RETRY_DELAY_MS = 10000;
++
++const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++
++// A free Render service sleeps after ~15 minutes without traffic, and the
++// request that wakes it can get a transient 502/503, a redirect, or a
++// non-JSON interstitial page while the instance is still spinning up.
++// A single attempt therefore fails fast (0-5s) even though the site comes
++// up fine seconds later (successful cold wakes take 13-53s). Retry until
++// a deadline instead of failing on the first transient response: only a
++// service that is still unhealthy after ~2 minutes fails the check.
++async function ping(site, fetcher = fetch, options = {}) {
++  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
++  const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
++  const sleep = options.sleep || defaultSleep;
++  const onRetry = options.onRetry || null;
++
+   const url = healthUrl(site);
+-  const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(120000), headers: { 'user-agent': 'Wishbough-health-check/1.0' } });
+-  if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}.`);
+-  let body;
+-  try { body = await response.json(); } catch (err) { throw new Error('Health check did not return valid JSON.'); }
+-  if (!body || body.ok !== true) throw new Error('Health check response did not report ok: true.');
+-  return { status: response.status };
++  const deadline = Date.now() + timeoutMs;
++  let lastError = null;
++  let attempt = 0;
++
++  for (;;) {
++    attempt++;
++    try {
++      const remainingMs = Math.max(1000, deadline - Date.now());
++      const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(remainingMs), headers: { 'user-agent': 'Wishbough-health-check/1.0' } });
++      if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}.`);
++      let body;
++      try { body = await response.json(); } catch (err) { throw new Error('Health check did not return valid JSON.'); }
++      if (!body || body.ok !== true) throw new Error('Health check response did not report ok: true.');
++      return { status: response.status };
++    } catch (err) {
++      lastError = err;
++      const remainingMs = deadline - Date.now();
++      if (remainingMs <= retryDelayMs) break;
++      const waitMs = Math.min(retryDelayMs, remainingMs);
++      if (onRetry) onRetry(err, attempt, waitMs);
++      await sleep(waitMs);
++    }
++  }
++  throw lastError;
+ }
+ 
+ if (require.main === module) {
+-  ping(process.env.RENDER_SITE_URL)
++  ping(process.env.RENDER_SITE_URL, fetch, {
++    onRetry: (err, attempt, waitMs) => {
++      console.warn(`Wishbough health check attempt ${attempt} failed (${err.message}); retrying in ${Math.round(waitMs / 1000)}s while Render wakes up...`);
++    }
++  })
+     .then(result => console.log(`Wishbough health check succeeded (HTTP ${result.status}).`))
+     .catch(err => { console.error('Wishbough health check failed:', err.message); process.exitCode = 1; });
+ }
+diff --git a/test/ping-render.test.js b/test/ping-render.test.js
+index b07aed2..6ce87d6 100644
+--- a/test/ping-render.test.js
++++ b/test/ping-render.test.js
+@@ -2,6 +2,10 @@ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { healthUrl, ping } = require('../scripts/ping-render');
+ 
++// Fast options so retry paths don't wait real seconds in tests.
++const FAST = { timeoutMs: 2000, retryDelayMs: 1 };
++const NO_RETRY = { timeoutMs: 0, retryDelayMs: 1 };
++
+ test('health URL allows only a Render HTTPS service root', () => {
+   assert.equal(healthUrl(' https://wishbough-test.onrender.com/ '), 'https://wishbough-test.onrender.com/api/health');
+   for (const url of ['', 'http://x.onrender.com', 'https://x.onrender.com.evil.test', 'https://user:password@x.onrender.com', 'https://x.onrender.com/path', 'https://x.onrender.com/?secret=value', 'https://x.onrender.com/#frag', 'https://127.0.0.1']) {
+@@ -14,7 +18,28 @@ test('ping checks status and health response without redirects', async () => {
+   const fetcher = async (url, opts) => { requested = url; options = opts; return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
+   assert.deepEqual(await ping('https://example.onrender.com', fetcher), { status: 200 });
+   assert.equal(requested, 'https://example.onrender.com/api/health'); assert.equal(options.redirect, 'error');
+-  await assert.rejects(ping('https://example.onrender.com', async () => ({ ok: false, status: 503 })), /503/);
+-  await assert.rejects(ping('https://example.onrender.com', async () => ({ ok: true, status: 200, json: async () => ({ ok: false }) })), /ok: true/);
+-  await assert.rejects(ping('https://example.onrender.com', async () => ({ ok: true, status: 200, json: async () => { throw Error('invalid'); } })), /valid JSON/);
++  await assert.rejects(ping('https://example.onrender.com', async () => ({ ok: false, status: 503 }), NO_RETRY), /503/);
++  await assert.rejects(ping('https://example.onrender.com', async () => ({ ok: true, status: 200, json: async () => ({ ok: false }) }), NO_RETRY), /ok: true/);
++  await assert.rejects(ping('https://example.onrender.com', async () => ({ ok: true, status: 200, json: async () => { throw Error('invalid'); } }), NO_RETRY), /valid JSON/);
++});
++
++test('ping retries transient failures while Render wakes up, then succeeds', async () => {
++  // Simulates a sleeping free Render service: 503, then a thrown
++  // redirect/network error, then a healthy 200.
++  let calls = 0;
++  const fetcher = async () => {
++    calls++;
++    if (calls === 1) return { ok: false, status: 503 };
++    if (calls === 2) throw new TypeError('Failed to fetch (redirect during spin-up)');
++    return { ok: true, status: 200, json: async () => ({ ok: true }) };
++  };
++  assert.deepEqual(await ping('https://example.onrender.com', fetcher, FAST), { status: 200 });
++  assert.equal(calls, 3);
++});
++
++test('ping still fails if the service never becomes healthy', async () => {
++  let calls = 0;
++  const fetcher = async () => { calls++; return { ok: false, status: 503 }; };
++  await assert.rejects(ping('https://example.onrender.com', fetcher, FAST), /503/);
++  assert.ok(calls > 1, 'should have retried before giving up');
+ });
