@@ -81,7 +81,7 @@
         <span class="lb-rank">${t.rank}</span>
         <span class="lb-tree">${DecoArt.treeSVG({ style: t.style, topper: t.topper })}</span>
         <span class="lb-name">${escapeHtml(t.name)}<br><span class="lb-owner">by ${escapeHtml(t.owner)}</span></span>
-        <span class="lb-count">${t.wishCount} ${t.wishCount === 1 ? 'wish' : 'wishes'}</span>
+        <span class="lb-count">${t.wishCount == null ? 'wishes' : t.wishCount + (t.wishCount === 1 ? ' wish' : ' wishes')}</span>
       </a>`).join('');
   }
   api('/top').then(d => renderLb(d.trees)).catch(() => renderLb([]));

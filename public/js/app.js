@@ -103,12 +103,21 @@
     }
     return tok;
   }
+  // Private trees: the unlock token earned with the passcode, kept per tree.
+  function treeAccess(code) { try { return localStorage.getItem('deco:access:' + code) || ''; } catch (e) { return ''; } }
+  function setTreeAccess(code, token) {
+    try { if (token) localStorage.setItem('deco:access:' + code, token); else localStorage.removeItem('deco:access:' + code); } catch (e) {}
+  }
   async function api(path, opts) {
     opts = opts || {};
     const headers = Object.assign(
       { 'Content-Type': 'application/json', 'x-deco-token': opts.token || deviceToken() },
       opts.headers || {}
     );
+    // Any /trees/<code> request carries that tree's unlock token automatically.
+    const treeCode = (String(path).match(/^\/trees\/([^/?]+)/) || [])[1];
+    const access = opts.access !== undefined ? opts.access : (treeCode ? treeAccess(decodeURIComponent(treeCode)) : '');
+    if (access) headers['x-tree-access'] = access;
     const res = await fetch('/api' + path, {
       method: opts.method || 'GET',
       headers,
@@ -147,6 +156,16 @@
     try { localStorage.setItem('deco:favs', JSON.stringify(list)); } catch (e) {}
     return i < 0; // true = added
   }
+  // Remove every local trace of a tree (used after the owner deletes it).
+  function forgetTree(code) {
+    try {
+      localStorage.removeItem('deco:mine:' + code);
+      localStorage.removeItem('deco:access:' + code);
+      localStorage.setItem('deco:favs', JSON.stringify(favCodes().filter(c => c !== code)));
+    } catch (e) {}
+  }
+  // A message for the next page load (for example after a redirect).
+  function flash(message) { try { sessionStorage.setItem('deco:flash', message); } catch (e) {} }
 
   /* -------------------------------- copy ---------------------------------- */
   async function copy(text) {
@@ -202,7 +221,7 @@
       <div class="drawer-head">
         <div class="title">Menu</div>
         <div class="sub">LESS&nbsp;GOOO</div>
-        <button class="drawer-close" data-drawer-close aria-label="Close menu">✕</button>
+        <button class="drawer-close" data-drawer-close aria-label="Close menu"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
       </div>
       <div class="drawer-body">
         <div class="menu-group">
@@ -300,7 +319,7 @@
   function openModal(html) {
     initDrawer();
     const g = document.getElementById('globalModal');
-    g.querySelector('.modal').innerHTML = `<button class="close" aria-label="Close">✕</button>${html}`;
+    g.querySelector('.modal').innerHTML = `<button class="close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>${html}`;
     g.classList.add('open');
     hydrateIcons(g);
     document.body.style.overflow = 'hidden';
@@ -403,10 +422,15 @@
     initSnow();
     initDrawer();
     hydrateIcons();
+    try {
+      const message = sessionStorage.getItem('deco:flash');
+      if (message) { sessionStorage.removeItem('deco:flash'); toast(message); }
+    } catch (e) {}
   });
 
   window.DM = {
     api, icon, hydrateIcons, toast, copy, initSnow, deviceToken,
+    treeAccess, setTreeAccess, forgetTree, flash,
     mine, setMine, myCodes, favCodes, toggleFav,
     pickerStyles, pickerToppers, pickerOrnaments,
     escapeHtml, debounce,

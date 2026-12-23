@@ -22,7 +22,7 @@
           <span class="mr-tree">${DecoArt.treeSVG({ style: t.style, topper: t.topper })}</span>
           <span class="mr-body">
             <span class="mr-title">${escapeHtml(t.name)}</span>
-            <span class="mr-sub">by ${escapeHtml(t.owner)} · ${t.wishCount} ${t.wishCount === 1 ? 'wish' : 'wishes'}</span>
+            <span class="mr-sub">by ${escapeHtml(t.owner)} · ${t.wishCount == null ? 'wishes hidden' : t.wishCount + (t.wishCount === 1 ? ' wish' : ' wishes')}${t.private ? ' · private' : ''}</span>
           </span>
           <span class="mr-go" data-icon="chev"></span>
         </a>`).join('');

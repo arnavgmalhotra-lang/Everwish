@@ -1,8 +1,8 @@
 # Wishbough: 100-idea audit and proposed roadmap
 
-Snapshot based on repository and merged work through PR #17, plus the wish constellation implementation in this branch. This is a code/documentation audit, not proof that each feature has been tested in a real browser or deployed. The user’s descriptions remain the acceptance criteria; statuses are deliberately conservative.
+Snapshot based on repository and merged work through PR #17, plus the wish constellation and owner-control implementations on this branch. This is a code/documentation audit, not proof that each feature has been tested in a real browser or deployed. The user’s descriptions remain the acceptance criteria; statuses are deliberately conservative.
 
-**Totals: 20 implemented; 37 partial; 43 not yet implemented. 80 ideas still need work.** Proposed plan: **10 phases**, not estimates of duration. A phase may need multiple pull requests.
+**Totals: 27 implemented; 38 partial; 35 not yet implemented. 73 ideas still need work.** Proposed plan: **10 phases**, not estimates of duration. A phase may need multiple pull requests.
 
 **Implemented** = core requested functionality exists, subject to testing and limits. **Partial** = related capability exists but misses part of the stated idea. **Not yet** = no meaningful implementation found. Partial ideas count as remaining; this is not a claim that all implemented work is polished.
 
@@ -17,7 +17,7 @@ Snapshot based on repository and merged work through PR #17, plus the wish const
 ## Proposed remaining phases
 
 1. **Wish constellation and keepsakes** — 2 remaining ideas: #78, #96.
-2. **Owner safety, moderation and privacy** — 9 ideas: #71, #72, #73, #74, #75, #76, #77, #79, #80.
+2. **Owner safety, moderation and privacy** — 2 remaining ideas: #76, #80.
 3. **Accessibility, comfort and performance** — 8 ideas: #81, #83, #84, #85, #86, #87, #88, #89.
 4. **Personalization and visual identity** — 8 ideas: #1, #2, #4, #5, #6, #8, #9, #10.
 5. **More occasions and meaningful formats** — 8 ideas: #15, #16, #22, #26, #27, #28, #29, #30.
@@ -103,16 +103,16 @@ Phases group work for planning, not locked commitments. Phase 1 reflects the req
 | 68 | Group links | Implemented | A tree link can be shared with a class, family or group. | — |
 | 69 | Contribution counter | Implemented | Tree page displays the number of wishes. | — |
 | 70 | Tree preview before sharing | Partial | The tree page is visible before sharing; no dedicated visitor-preview mode. | 7 |
-| 71 | Private trees | Not yet | Tree links are accessible without an invitation/passcode. | 2 |
-| 72 | Approve wishes | Not yet | No owner approval queue. | 2 |
-| 73 | Report a wish | Not yet | No wish-specific reporting workflow. | 2 |
-| 74 | Delete a wish | Not yet | No owner wish-removal control. | 2 |
-| 75 | Pause contributions | Not yet | No owner pause setting. | 2 |
-| 76 | Limit contributors | Not yet | No owner-configurable contributor limit. | 2 |
-| 77 | Choose visibility | Not yet | No owner setting to hide names or contribution counts. | 2 |
-| 78 | Download wishes | Partial | Individual readable wish text can be downloaded; no owner bulk export with attachments. | 1 |
-| 79 | Delete a tree and its data | Partial | An admin can delete a tree and media; no owner self-service deletion. | 2 |
-| 80 | Privacy dashboard | Not yet | Privacy notices exist but no consolidated dashboard. | 2 |
+| 71 | Private trees | Implemented | Optional passcode with a lock screen; unlock remembered per browser; wrong guesses are rate-limited. | — |
+| 72 | Approve wishes | Implemented | Owner review queue; a wish waiting for approval is visible only to its sender and the owner. | — |
+| 73 | Report a wish | Implemented | Report form on wishes, including sealed ones; the admin console lists reports with dismiss and delete-wish actions. | — |
+| 74 | Delete a wish | Implemented | The owner or the sender can delete a wish and its attachments. | — |
+| 75 | Pause contributions | Implemented | Owner pause setting; the hang button explains why it is disabled. | — |
+| 76 | Limit contributors | Partial | The owner can cap the total number of wishes; there is no separate cap on the number of contributors beyond one wish per device. | 2 |
+| 77 | Choose visibility | Implemented | The owner can hide sender names from visitors and hide the wish count, which also keeps the tree off the leaderboard. | — |
+| 78 | Download wishes | Partial | The owner can export tree data as JSON and a text keepsake book; attachments are not included. | 1 |
+| 79 | Delete a tree and its data | Implemented | Owner self-service deletion with confirmation, removing wishes, attachments and reports; the admin can still delete trees. | — |
+| 80 | Privacy dashboard | Partial | A privacy notice dialog and a Manage tree panel with all privacy settings exist; there is no separate dashboard page. | 2 |
 | 81 | Screen-reader descriptions | Partial | Some descriptions, labels and dialog support exist; full audit and coverage are needed. | 3 |
 | 82 | Keyboard controls | Implemented | 3D view buttons provide keyboard turn, tilt, zoom and reset. | — |
 | 83 | Larger-text mode | Not yet | No dedicated text-size setting. | 3 |
