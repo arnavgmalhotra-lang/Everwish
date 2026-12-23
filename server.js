@@ -4,6 +4,10 @@ const path = require('path');
 const crypto = require('crypto');
 
 const app = express();
+// Behind Render / Netlify the socket address is the platform proxy, so the
+// client IP (used only to rate-limit wrong passcodes) comes from one trusted
+// X-Forwarded-For hop.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -98,36 +102,119 @@ async function flushSaves() {
 const code10 = () => crypto.randomBytes(8).toString('base64url').slice(0, 10);
 const code6 = () => crypto.randomBytes(5).toString('base64url').slice(0, 6);
 
-function publicTree(t) {
+/* ------------------------- owner-controlled settings ---------------------- */
+// Every tree carries a `settings` object (migrate() guarantees the shape):
+//   passcode  { salt, hash } | null   private tree — visitors need the passcode
+//   paused    boolean                 no new wishes
+//   maxWishes 0..500 (0 = unlimited)  contributor limit
+//   hideNames boolean                 sender names masked for other visitors
+//   hideCount boolean                 wish count hidden, tree off the leaderboard
+//   approve   boolean                 new wishes wait for the owner's approval
+const PASSCODE_MIN = 4, PASSCODE_MAX = 40, WISH_LIMIT_MAX = 500;
+const DEFAULT_SETTINGS = { passcode: null, paused: false, maxWishes: 0, hideNames: false, hideCount: false, approve: false };
+function normalizeSettings(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  const p = s.passcode && typeof s.passcode === 'object' && typeof s.passcode.salt === 'string' && typeof s.passcode.hash === 'string'
+    ? { salt: s.passcode.salt, hash: s.passcode.hash } : null;
+  return {
+    passcode: p,
+    paused: s.paused === true,
+    maxWishes: Number.isInteger(s.maxWishes) && s.maxWishes > 0 && s.maxWishes <= WISH_LIMIT_MAX ? s.maxWishes : 0,
+    hideNames: s.hideNames === true,
+    hideCount: s.hideCount === true,
+    approve: s.approve === true
+  };
+}
+const settingsOf = t => (t && t.settings && typeof t.settings === 'object' ? t.settings : DEFAULT_SETTINGS);
+const isPending = w => w.approved === false;
+const approvedCount = t => t.wishes.reduce((n, w) => n + (isPending(w) ? 0 : 1), 0);
+
+function hashPasscode(passcode, salt) {
+  return crypto.scryptSync(passcode, Buffer.from(salt, 'hex'), 32).toString('hex');
+}
+function makePasscode(passcode) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return { salt, hash: hashPasscode(passcode, salt) };
+}
+function passcodeMatches(passcode, stored) {
+  if (!stored || typeof passcode !== 'string') return false;
+  const given = Buffer.from(hashPasscode(passcode, stored.salt), 'hex');
+  const want = Buffer.from(stored.hash, 'hex');
+  return given.length === want.length && crypto.timingSafeEqual(given, want);
+}
+// A visitor's unlock token is derived from the stored passcode hash, so it can
+// be checked without keeping the passcode and stops working the moment the
+// owner changes it. The token is never the passcode itself.
+function accessTokenFor(tree) {
+  const stored = settingsOf(tree).passcode;
+  if (!stored) return '';
+  return crypto.createHmac('sha256', Buffer.from(stored.hash, 'hex')).update('wishbough-access:' + tree.code).digest('hex').slice(0, 32);
+}
+function accessTokenOf(req) {
+  return String(req.get('x-tree-access') || req.query.access || '').slice(0, 64);
+}
+function accessTokenValid(tree, token) {
+  const want = accessTokenFor(tree);
+  if (!want || typeof token !== 'string' || token.length !== want.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(want));
+}
+
+function publicTree(t, isOwner) {
+  const s = settingsOf(t);
+  const hideCount = !!s.hideCount && !isOwner;
   return {
     code: t.code, name: t.name, style: t.style, topper: t.topper,
     owner: t.owner, note: t.note || '',
-    wishCount: t.wishes.length,
+    wishCount: hideCount ? null : approvedCount(t),
     createdAt: t.createdAt,
     openDate: t.openDate, scheduledOpening: !!t.scheduledOpening, occasion: t.occasion || 'christmas',
-    scene: SCENES.includes(t.scene) ? t.scene : 'classic', pet: PETS.includes(t.pet) ? t.pet : 'none'
+    scene: SCENES.includes(t.scene) ? t.scene : 'classic', pet: PETS.includes(t.pet) ? t.pet : 'none',
+    private: !!s.passcode, paused: !!s.paused, full: s.maxWishes > 0 && t.wishes.length >= s.maxWishes,
+    hideNames: !!s.hideNames, hideCount: !!s.hideCount
   };
+}
+// A wish waiting for approval is visible only to its sender and the tree owner.
+function wishVisible(w, viewerToken, tree) {
+  if (!isPending(w)) return true;
+  return !!viewerToken && (viewerToken === w.senderToken || isTreeOwner(tree, viewerToken));
 }
 function publicWish(w, viewerToken, tree) {
   const isWriter = !!viewerToken && viewerToken === w.senderToken;
-  const isTreeOwner = !!viewerToken && !!tree && normTok(viewerToken) !== '' && normTok(viewerToken) === normTok(tree.ownerToken);
+  const isOwner = isTreeOwner(tree, viewerToken);
   const opened = treeGloballyOpen(tree);
-  const visitorsCanRead = w.public && opened;
-  const readable = isWriter || (isTreeOwner && (!tree.scheduledOpening || opened)) || visitorsCanRead;
-  return {
-    id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
+  const pending = isPending(w);
+  const visitorsCanRead = w.public && opened && !pending;
+  // The owner must be able to read a wish that is waiting for their approval.
+  const readable = isWriter || (isOwner && (!tree.scheduledOpening || opened || pending)) || visitorsCanRead;
+  const hideName = w.anonymous || (settingsOf(tree).hideNames && !isOwner && !isWriter);
+  const out = {
+    id: w.id, from: hideName ? 'Anonymous' : w.from,
     ornament: w.ornament, createdAt: w.createdAt,
     opened: readable,
     preview: isWriter ? w.message.slice(0, 90) : null,
     readOnly: readable && !isWriter
   };
+  if (pending) out.pending = true;
+  return out;
 }
 // Trees created before owner tokens existed have no ownerToken — never call
 // .replace() on undefined. This normaliser makes every comparison null-safe.
 const normTok = t => String(t == null ? '' : t).replace(/^owner:/, '');
 
+function isTreeOwner(tree, token) {
+  return !!tree && !!token && normTok(tree.ownerToken) !== '' && normTok(token) === normTok(tree.ownerToken);
+}
 function tokenOf(req) {
   return String(req.get('x-deco-token') || req.query.token || '').slice(0, 64);
+}
+// The owner always gets in; a private tree additionally needs the unlock token.
+function hasTreeAccess(tree, req) {
+  if (isTreeOwner(tree, tokenOf(req))) return true;
+  if (!settingsOf(tree).passcode) return true;
+  return accessTokenValid(tree, accessTokenOf(req));
+}
+function denyLocked(res) {
+  return res.status(403).json({ error: 'This tree is private. Enter its passcode to visit.', locked: true });
 }
 const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
 const STYLES = ['forest', 'ice', 'rose', 'midnight', 'candy', 'snow', 'gold', 'noel'];
@@ -202,21 +289,31 @@ app.post('/api/trees', (req, res) => {
     openDate: b.openDate || '2026-12-25',
     scheduledOpening: b.openDate != null,
     occasion: b.occasion || 'christmas',
+    settings: normalizeSettings(null),
     wishes: []
   };
   db.trees[code] = tree;
   save();
-  res.status(201).json({ code, tree: publicTree(tree) });
+  res.status(201).json({ code, tree: publicTree(tree, true) });
 });
+
+// What a viewer may see: every approved wish, plus their own wish and (for the
+// owner) anything waiting for approval.
+function visibleWishes(t, tok) {
+  return t.wishes.filter(w => wishVisible(w, tok, t)).map(w => publicWish(w, tok, t));
+}
 
 app.get('/api/trees/:code', (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!hasTreeAccess(t, req)) return denyLocked(res);
   const tok = tokenOf(req);
-  const wishes = t.wishes.map(w => publicWish(w, tok, t));
-  const tree = publicTree(t);
-  tree.isOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
-  res.set(NO_STORE).json({ tree, wishes, open: treeGloballyOpen(t), openDate: t.scheduledOpening ? t.openDate : `${OPEN_DAY} Dec` });
+  const isOwner = isTreeOwner(t, tok);
+  const tree = publicTree(t, isOwner);
+  tree.isOwner = isOwner;
+  // Owner-only extras: what is waiting for approval and the full settings.
+  if (isOwner) { tree.pendingCount = t.wishes.filter(isPending).length; tree.settings = ownerSettings(t); }
+  res.set(NO_STORE).json({ tree, wishes: visibleWishes(t, tok), open: treeGloballyOpen(t), openDate: t.scheduledOpening ? t.openDate : `${OPEN_DAY} Dec` });
 });
 
 app.patch('/api/trees/:code', (req, res) => {
@@ -240,12 +337,97 @@ app.patch('/api/trees/:code', (req, res) => {
   if (STYLES.includes(b.style)) t.style = b.style;
   if (TOPPERS.includes(b.topper)) t.topper = b.topper;
   save();
-  res.json({ tree: publicTree(t) });
+  res.json({ tree: publicTree(t, true) });
+});
+
+// Owner-only: privacy, contribution and visibility settings.
+//   passcode: string (set/change), '' or null (remove), omitted (keep)
+//   paused / hideNames / hideCount / approve: boolean
+//   maxWishes: integer 0..500 (0 = unlimited)
+function ownerSettings(t) {
+  const s = settingsOf(t);
+  return {
+    private: !!s.passcode, paused: !!s.paused, maxWishes: s.maxWishes,
+    hideNames: !!s.hideNames, hideCount: !!s.hideCount, approve: !!s.approve,
+    pendingCount: t.wishes.filter(isPending).length
+  };
+}
+app.patch('/api/trees/:code/settings', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!isTreeOwner(t, tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can change these settings on their creating device.' });
+  const b = req.body || {};
+  const next = Object.assign({}, settingsOf(t));
+  if (b.passcode !== undefined) {
+    if (b.passcode === null || b.passcode === '') next.passcode = null;
+    else if (typeof b.passcode === 'string') {
+      const passcode = b.passcode.trim();
+      if (passcode.length < PASSCODE_MIN || passcode.length > PASSCODE_MAX) {
+        return res.status(400).json({ error: `Choose a passcode of ${PASSCODE_MIN} to ${PASSCODE_MAX} characters.` });
+      }
+      next.passcode = makePasscode(passcode);
+    } else return res.status(400).json({ error: 'The passcode must be text.' });
+  }
+  for (const key of ['paused', 'hideNames', 'hideCount', 'approve']) {
+    if (b[key] === undefined) continue;
+    if (typeof b[key] !== 'boolean') return res.status(400).json({ error: `The "${key}" setting must be true or false.` });
+    next[key] = b[key];
+  }
+  if (b.maxWishes !== undefined) {
+    if (!Number.isInteger(b.maxWishes) || b.maxWishes < 0 || b.maxWishes > WISH_LIMIT_MAX) {
+      return res.status(400).json({ error: `The wish limit must be a whole number from 0 to ${WISH_LIMIT_MAX}.` });
+    }
+    next.maxWishes = b.maxWishes;
+  }
+  t.settings = normalizeSettings(next);
+  save();
+  res.set(NO_STORE).json({ tree: publicTree(t, true), settings: ownerSettings(t) });
+});
+
+// Private trees: trade the passcode for a derived access token. Wrong guesses
+// are rate-limited per client and per tree so a short passcode cannot be
+// brute-forced through the link.
+const UNLOCK_WINDOW_MS = 10 * 60 * 1000;
+const UNLOCK_MAX_PER_CLIENT = 8;
+const UNLOCK_MAX_PER_TREE = 60;
+const unlockFailures = new Map();
+function recentFailures(key, now) {
+  const list = (unlockFailures.get(key) || []).filter(ts => now - ts < UNLOCK_WINDOW_MS);
+  if (list.length) unlockFailures.set(key, list); else unlockFailures.delete(key);
+  return list.length;
+}
+function noteFailure(key, now) {
+  const list = unlockFailures.get(key) || [];
+  list.push(now);
+  unlockFailures.set(key, list);
+  if (unlockFailures.size > 5000) unlockFailures.clear();
+}
+app.post('/api/trees/:code/unlock', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const stored = settingsOf(t).passcode;
+  if (!stored) return res.set(NO_STORE).json({ access: '', private: false });
+  const clientKey = t.code + '|' + (req.ip || 'unknown'), treeKey = 'tree|' + t.code;
+  const now = Date.now();
+  if (recentFailures(clientKey, now) >= UNLOCK_MAX_PER_CLIENT || recentFailures(treeKey, now) >= UNLOCK_MAX_PER_TREE) {
+    return res.status(429).json({ error: 'Too many wrong passcodes. Wait a few minutes and try again.' });
+  }
+  const passcode = req.body && typeof req.body.passcode === 'string' ? req.body.passcode.trim() : '';
+  if (!passcodeMatches(passcode, stored)) {
+    noteFailure(clientKey, now); noteFailure(treeKey, now);
+    return res.status(403).json({ error: 'That passcode is not right. Check with the tree owner.', locked: true });
+  }
+  unlockFailures.delete(clientKey); unlockFailures.delete(treeKey);
+  res.set(NO_STORE).json({ access: accessTokenFor(t), private: true });
 });
 
 app.post('/api/trees/:code/wishes', (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!hasTreeAccess(t, req)) return denyLocked(res);
+  const s = settingsOf(t);
+  if (s.paused) return res.status(403).json({ error: 'This tree is paused — new wishes are closed.' });
+  if (s.maxWishes > 0 && t.wishes.length >= s.maxWishes) return res.status(409).json({ error: 'This tree has reached its wish limit.' });
   const b = req.body || {};
   const message = String(b.message == null ? '' : b.message).trim().slice(0, 500);
   if (!message) return res.status(400).json({ error: 'Write a wish first.' });
@@ -262,11 +444,12 @@ app.post('/api/trees/:code/wishes', (req, res) => {
     message,
     createdAt: Date.now(),
     senderToken,
-    public: !!b.public
+    public: !!b.public,
+    approved: !s.approve
   };
   t.wishes.push(w);
   save();
-  res.status(201).json({ wish: { id: w.id, ornament: w.ornament } });
+  res.status(201).json({ wish: { id: w.id, ornament: w.ornament, pending: !w.approved } });
 });
 
 // Attachments live separately from the tree database and are never static.
@@ -306,15 +489,24 @@ async function readMedia(kind, code, id) {
 }
 const photoStore = (code, id, value) => mediaStore('photo', code, id, value);
 const readPhoto = (code, id) => readMedia('photo', code, id);
+const MEDIA_KINDS = ['photo', 'voice', 'video'];
+async function deleteWishMedia(tree, wish) {
+  if (USE_KV) {
+    const r = await kvCommand(['DEL', ...MEDIA_KINDS.map(kind => mediaKey(kind, tree.code, wish.id))]);
+    if (r.error) throw new Error('Attachment cleanup failed');
+    return;
+  }
+  for (const kind of MEDIA_KINDS) await mediaStore(kind, tree.code, wish.id, null);
+}
 async function deleteTreePhotos(tree) {
   if (USE_KV) {
-    const keys = tree.wishes.flatMap(w => ['photo', 'voice', 'video'].map(kind => mediaKey(kind, tree.code, w.id)));
+    const keys = tree.wishes.flatMap(w => MEDIA_KINDS.map(kind => mediaKey(kind, tree.code, w.id)));
     for (let i = 0; i < keys.length; i += 100) {
       const r = await kvCommand(['DEL', ...keys.slice(i, i + 100)]);
       if (r.error) throw new Error('Attachment cleanup failed');
     }
   } else {
-    for (const w of tree.wishes) for (const kind of ['photo', 'voice', 'video']) await mediaStore(kind, tree.code, w.id, null);
+    for (const w of tree.wishes) for (const kind of MEDIA_KINDS) await mediaStore(kind, tree.code, w.id, null);
   }
 }
 function photoType(data) {
@@ -344,6 +536,7 @@ const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch
 function photoWish(req, res, next) {
   const tree = db.trees[req.params.code];
   if (!tree) return res.status(404).json({ error: 'Tree not found.' });
+  if (!hasTreeAccess(tree, req)) return denyLocked(res);
   const wish = tree.wishes.find(w => w.id === req.params.wid);
   if (!wish) return res.status(404).json({ error: 'Wish not found.' });
   req.photoTree = tree; req.photoWish = wish;
@@ -351,9 +544,9 @@ function photoWish(req, res, next) {
 }
 function canReadWish(tree, wish, token) {
   const writer = !!token && token === wish.senderToken;
-  const owner = !!token && !!normTok(token) && normTok(token) === normTok(tree.ownerToken);
+  const owner = isTreeOwner(tree, token);
   const opened = treeGloballyOpen(tree);
-  return writer || (owner && (!tree.scheduledOpening || opened)) || (wish.public && opened);
+  return writer || (owner && (!tree.scheduledOpening || opened || isPending(wish))) || (wish.public && opened && !isPending(wish));
 }
 function photoWriter(req, res, next) {
   const token = tokenOf(req);
@@ -432,32 +625,40 @@ app.delete('/api/trees/:code/wishes/:wid/video', photoWish, photoWriter, asyncRo
 app.get('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!hasTreeAccess(t, req)) return denyLocked(res);
   const w = t.wishes.find(x => x.id === req.params.wid);
   if (!w) return res.status(404).json({ error: 'Wish not found' });
   const tok = tokenOf(req);
+  if (!wishVisible(w, tok, t)) return res.status(404).json({ error: 'Wish not found' });
   const isWriter = !!tok && tok === w.senderToken;
-  const isTreeOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
+  const isOwner = isTreeOwner(t, tok);
   const opened = treeGloballyOpen(t);
-  const visitorsCanRead = w.public && opened;
-  const ownerCanRead = isTreeOwner && (!t.scheduledOpening || opened);
+  const pending = isPending(w);
+  const visitorsCanRead = w.public && opened && !pending;
+  const ownerCanRead = isOwner && (!t.scheduledOpening || opened || pending);
+  const shownFrom = w.anonymous || (settingsOf(t).hideNames && !isOwner && !isWriter) ? 'Anonymous' : w.from;
   if (!isWriter && !ownerCanRead && !visitorsCanRead) {
     return res.status(403).json({
       error: opened ? 'This wish is private.' : 'This wish is still sealed.',
       sealed: !opened,
       opensOn: openingLabel(t),
-      from: w.anonymous ? 'Anonymous' : w.from
+      from: shownFrom
     });
   }
   const wish = {
-    id: w.id, from: w.anonymous ? 'Anonymous' : w.from,
+    id: w.id, from: shownFrom,
     ornament: w.ornament, message: w.message,
-    createdAt: w.createdAt, opened: true, transcript: typeof w.transcript === 'string' ? w.transcript : ''
+    createdAt: w.createdAt, opened: true, transcript: typeof w.transcript === 'string' ? w.transcript : '',
+    pending
   };
   // A reply is private even when the original wish was made public.
-  if (isWriter || isTreeOwner) {
+  if (isWriter || isOwner) {
     wish.response = w.response || null;
-    wish.canRespond = isTreeOwner && opened;
+    wish.canRespond = isOwner && opened && !pending;
   }
+  wish.canDelete = isWriter || isOwner;
+  wish.canApprove = isOwner && pending;
+  wish.canReport = !isWriter && !pending;
   wish.canManagePhoto = isWriter;
   wish.canManageVoice = isWriter;
   wish.canManageVideo = isWriter;
@@ -487,9 +688,9 @@ app.put('/api/trees/:code/wishes/:wid/response', (req, res) => {
   if (!t) return res.status(404).json({ error: 'Tree not found' });
   const w = t.wishes.find(x => x.id === req.params.wid);
   if (!w) return res.status(404).json({ error: 'Wish not found' });
-  const owner = normTok(t.ownerToken);
-  if (!owner || owner !== normTok(tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can reply.' });
+  if (!isTreeOwner(t, tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can reply.' });
   if (!treeGloballyOpen(t)) return res.status(403).json({ error: 'You can reply once the tree has opened.' });
+  if (isPending(w)) return res.status(409).json({ error: 'Approve this wish before replying to it.' });
   const body = req.body || {};
   if (typeof body.message !== 'string' || typeof body.reaction !== 'string' || !WISH_REACTIONS.includes(body.reaction) || body.message.length > 280) {
     return res.status(400).json({ error: 'Choose a valid reaction and a reply of up to 280 characters.' });
@@ -500,6 +701,130 @@ app.put('/api/trees/:code/wishes/:wid/response', (req, res) => {
   save();
   res.set(NO_STORE).json({ response: w.response || null });
 });
+
+/* ---------------------- moderation, deletion, reports ---------------------- */
+
+// Owner: put a wish that was waiting for approval onto the tree.
+app.post('/api/trees/:code/wishes/:wid/approve', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!isTreeOwner(t, tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can approve wishes.' });
+  const w = t.wishes.find(x => x.id === req.params.wid);
+  if (!w) return res.status(404).json({ error: 'Wish not found' });
+  w.approved = true;
+  save();
+  res.set(NO_STORE).json({ ok: true, wish: { id: w.id, pending: false } });
+});
+
+function dropReports(treeCode, wishId) {
+  if (!Array.isArray(db.reports) || !db.reports.length) return;
+  db.reports = db.reports.filter(r => !(r.treeCode === treeCode && (wishId == null || r.wishId === wishId)));
+}
+async function removeWish(t, w) {
+  await deleteWishMedia(t, w);
+  const i = t.wishes.indexOf(w);
+  if (i >= 0) t.wishes.splice(i, 1);
+  dropReports(t.code, w.id);
+  save();
+}
+
+// The tree owner may remove any wish; a sender may always withdraw their own,
+// even if the tree has since been locked with a passcode.
+app.delete('/api/trees/:code/wishes/:wid', asyncRoute(async (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const w = t.wishes.find(x => x.id === req.params.wid);
+  if (!w) return res.status(404).json({ error: 'Wish not found' });
+  const tok = tokenOf(req);
+  if (!isTreeOwner(t, tok) && !(tok && tok === w.senderToken)) {
+    return res.status(403).json({ error: 'Only the tree owner or the person who sent this wish can delete it.' });
+  }
+  await removeWish(t, w);
+  res.set(NO_STORE).json({ ok: true });
+}));
+
+// Owner self-service: delete the tree, its wishes, attachments and reports.
+app.delete('/api/trees/:code', asyncRoute(async (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!isTreeOwner(t, tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can delete this tree on their creating device.' });
+  await deleteTreePhotos(t);
+  delete db.trees[req.params.code];
+  dropReports(t.code, null);
+  save();
+  res.set(NO_STORE).json({ ok: true });
+}));
+
+// Anyone who can see a wish may flag it for the site admin. Sealed wishes can
+// be flagged too (for example for an unwelcome sender name).
+const REPORT_REASONS = ['harassment', 'personal-info', 'spam', 'sexual', 'other'];
+const REPORT_LIMIT = 2000;
+app.post('/api/trees/:code/wishes/:wid/report', (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!hasTreeAccess(t, req)) return denyLocked(res);
+  const w = t.wishes.find(x => x.id === req.params.wid);
+  if (!w || !wishVisible(w, tokenOf(req), t)) return res.status(404).json({ error: 'Wish not found' });
+  const b = req.body || {};
+  if (typeof b.reason !== 'string' || !REPORT_REASONS.includes(b.reason)) return res.status(400).json({ error: 'Choose a reason for the report.' });
+  if (b.details != null && typeof b.details !== 'string') return res.status(400).json({ error: 'Report details must be text.' });
+  const details = String(b.details || '').trim().slice(0, 300);
+  const reporter = crypto.createHash('sha256').update(tokenOf(req) || 'no-token').digest('hex').slice(0, 16);
+  if (!Array.isArray(db.reports)) db.reports = [];
+  if (db.reports.some(r => r.treeCode === t.code && r.wishId === w.id && r.reporter === reporter)) {
+    return res.set(NO_STORE).json({ ok: true, already: true });
+  }
+  db.reports.push({ id: code6(), treeCode: t.code, wishId: w.id, reason: b.reason, details, reporter, createdAt: Date.now() });
+  if (db.reports.length > REPORT_LIMIT) db.reports.splice(0, db.reports.length - REPORT_LIMIT);
+  save();
+  res.status(201).set(NO_STORE).json({ ok: true });
+});
+
+// Owner data export. Sealed wishes are listed without their text so an export
+// can never be used to peek before opening. Attachments are not included.
+app.get('/api/trees/:code/export', asyncRoute(async (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  if (!isTreeOwner(t, tokenOf(req))) return res.status(403).json({ error: 'Only the tree owner can export this tree on their creating device.' });
+  const s = settingsOf(t);
+  const opened = treeGloballyOpen(t);
+  const wishes = [];
+  for (const w of t.wishes) {
+    // A wish waiting for approval is readable by the owner, like on the tree.
+    const ownerCanRead = !t.scheduledOpening || opened || isPending(w);
+    const row = {
+      id: w.id, from: w.anonymous ? 'Anonymous' : w.from, anonymous: !!w.anonymous, public: !!w.public,
+      ornament: w.ornament, createdAt: w.createdAt, pending: isPending(w), sealed: !ownerCanRead
+    };
+    if (ownerCanRead) {
+      row.message = w.message;
+      if (typeof w.transcript === 'string' && w.transcript) row.transcript = w.transcript;
+      if (w.response) row.response = w.response;
+      const attachments = {};
+      for (const kind of MEDIA_KINDS) {
+        try { if (await readMedia(kind, t.code, w.id)) attachments[kind] = true; }
+        catch (err) { attachments[kind + 'Unavailable'] = true; console.error('Export lookup failed:', err.message); }
+      }
+      row.attachments = attachments;
+    }
+    wishes.push(row);
+  }
+  const payload = {
+    app: 'Wishbough', format: 1, exportedAt: new Date().toISOString(),
+    note: 'Text only. Photos, voice and video attachments are not included; open each wish on the tree to download them.',
+    tree: {
+      code: t.code, name: t.name, owner: t.owner, note: t.note || '', occasion: t.occasion || 'christmas',
+      openDate: t.openDate, scheduledOpening: !!t.scheduledOpening, opensOn: openingLabel(t), opened, createdAt: t.createdAt,
+      settings: { private: !!s.passcode, paused: !!s.paused, maxWishes: s.maxWishes, hideNames: !!s.hideNames, hideCount: !!s.hideCount, approve: !!s.approve }
+    },
+    wishes
+  };
+  res.set({
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    'Content-Disposition': 'attachment; filename="wishbough-tree-' + String(t.code).replace(/[^A-Za-z0-9_-]/g, '') + '.json"'
+  });
+  res.send(JSON.stringify(payload, null, 2));
+}));
 
 /* ------------------------------ santa ------------------------------ */
 app.post('/api/santa', (req, res) => {
@@ -602,12 +927,14 @@ app.get('/new-tree', (req, res) => res.sendFile(path.join(PUBLIC, 'wizard.html')
 app.get('/w/:code', (req, res) => res.sendFile(path.join(PUBLIC, 'wishlist-friend.html')));
 app.get('/g/:code', (req, res) => res.sendFile(path.join(PUBLIC, 'gift.html')));
 
+// The public leaderboard lists approved wishes only, and leaves out private
+// trees and trees whose owner chose to hide the wish count.
 app.get('/api/top', (req, res) => {
   const list = Object.values(db.trees)
-    .filter(t => t.wishes.length > 0)
-    .sort((a, b) => b.wishes.length - a.wishes.length)
+    .filter(t => approvedCount(t) > 0 && !settingsOf(t).passcode && !settingsOf(t).hideCount)
+    .sort((a, b) => approvedCount(b) - approvedCount(a))
     .slice(0, 50)
-    .map((t, i) => ({ rank: i + 1, ...publicTree(t) }));
+    .map((t, i) => ({ rank: i + 1, ...publicTree(t, false) }));
   res.set(NO_STORE).json({ trees: list });
 });
 
@@ -724,15 +1051,21 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
       trees: trees.length, wishes, feedback: (db.feedback || []).length,
       gifts: Object.keys(db.gifts || {}).length, santa: Object.keys(db.santa || {}).length,
       wishlists: Object.keys(db.wishlists || {}).length, openTrees,
+      reports: (db.reports || []).length,
       storage: USE_KV ? 'upstash' : 'file', openNow: isOpenNow()
     },
     trees: trees
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map(t => ({
-        code: t.code, name: t.name, owner: t.owner, style: t.style, topper: t.topper,
-        wishes: t.wishes.length, createdAt: t.createdAt, autoOpen: !!t.autoOpen,
-        hasOwner: !!t.ownerToken
-      }))
+      .map(t => {
+        const s = settingsOf(t);
+        return {
+          code: t.code, name: t.name, owner: t.owner, style: t.style, topper: t.topper,
+          wishes: t.wishes.length, pending: t.wishes.filter(isPending).length,
+          createdAt: t.createdAt, autoOpen: !!t.autoOpen,
+          hasOwner: !!t.ownerToken,
+          private: !!s.passcode, paused: !!s.paused, moderated: !!s.approve
+        };
+      })
   });
 });
 
@@ -748,13 +1081,47 @@ app.get('/api/admin/trees/:code/wishes', requireAdmin, (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
   res.set(NO_STORE).json({
-    tree: publicTree(t),
+    tree: publicTree(t, true),
     wishes: t.wishes.map(w => ({
       id: w.id, from: w.anonymous ? 'Anonymous' : w.from, anonymous: !!w.anonymous,
-      public: !!w.public, ornament: w.ornament, message: w.message, createdAt: w.createdAt
+      public: !!w.public, pending: isPending(w), ornament: w.ornament, message: w.message, createdAt: w.createdAt
     }))
   });
 });
+
+// Wish reports from visitors, newest first.
+app.get('/api/admin/reports', requireAdmin, (req, res) => {
+  const reports = (db.reports || []).slice().reverse().map(r => {
+    const t = db.trees[r.treeCode];
+    const w = t && t.wishes.find(x => x.id === r.wishId);
+    return {
+      id: r.id, treeCode: r.treeCode, treeName: t ? t.name : '', treeExists: !!t,
+      wishId: r.wishId, wishExists: !!w,
+      from: w ? (w.anonymous ? 'Anonymous' : w.from) : '',
+      message: w ? w.message : '',
+      reason: r.reason, details: r.details || '', createdAt: r.createdAt
+    };
+  });
+  res.set(NO_STORE).json({ reports });
+});
+
+app.delete('/api/admin/reports/:id', requireAdmin, (req, res) => {
+  const reports = db.reports || [];
+  const kept = reports.filter(r => r.id !== req.params.id);
+  if (kept.length === reports.length) return res.status(404).json({ error: 'Report not found' });
+  db.reports = kept;
+  save();
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/trees/:code/wishes/:wid', requireAdmin, asyncRoute(async (req, res) => {
+  const t = db.trees[req.params.code];
+  if (!t) return res.status(404).json({ error: 'Tree not found' });
+  const w = t.wishes.find(x => x.id === req.params.wid);
+  if (!w) return res.status(404).json({ error: 'Wish not found' });
+  await removeWish(t, w);
+  res.json({ ok: true });
+}));
 
 app.post('/api/admin/trees/:code/open', requireAdmin, (req, res) => {
   const t = db.trees[req.params.code];
@@ -769,6 +1136,7 @@ app.delete('/api/admin/trees/:code', requireAdmin, asyncRoute(async (req, res) =
   if (!tree) return res.status(404).json({ error: 'Tree not found' });
   await deleteTreePhotos(tree);
   delete db.trees[req.params.code];
+  dropReports(tree.code, null);
   save();
   res.json({ ok: true });
 }));
@@ -784,7 +1152,7 @@ app.get('/api/admin/export', (req, res, next) => requireAdmin(req, res, next), (
 const SITE = process.env.SITE_URL || 'http://localhost:3000';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function pageHead(title, desc, url, bodyClass, bodyData) {
+function pageHead(title, desc, url, opts) {
   return `<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
@@ -792,7 +1160,7 @@ function pageHead(title, desc, url, bodyClass, bodyData) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<meta property="og:type" content="website">
+${opts && opts.noindex ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">
@@ -807,32 +1175,40 @@ const FALLBACK_TREE = {
   code: '', name: 'This tree', style: 'forest', topper: 'star', owner: 'Tree owner', note: '', wishCount: 0
 };
 
-function renderTreePage(tree, wishes, openNow) {
+// A locked page carries no wish data at all: only the tree's name and owner
+// are shown so a visitor knows they have the right link, then the browser
+// asks for the passcode.
+function renderTreePage(tree, wishes, openNow, locked) {
   const url = `${SITE}/t/${tree.code}`;
   const occasionNames = { birthday: 'birthday', anniversary: 'anniversary', graduation: 'graduation', friendship: 'friendship', other: 'celebration', christmas: 'Christmas' };
   const occasionName = occasionNames[tree.occasion] || 'Christmas';
-  const title = tree.code ? `${tree.name} — a tree by ${tree.owner} · Wishbough` : 'Tree not found · Wishbough';
-  const desc = tree.code
-    ? `${tree.wishCount} ${tree.wishCount === 1 ? 'wish is' : 'wishes are'} waiting on this tree. Hang an ornament with a wish. Opens ${openingLabel(tree)}.`
-    : 'This tree could not be found.';
-  return `${pageHead(title, desc, url)}
-<body class="tree-page" data-code="${esc(tree.code)}" data-known="${tree.code ? '1' : '0'}" data-name="${esc(tree.name)}" data-owner="${esc(tree.owner)}">
+  const title = locked ? `${tree.name} — private tree · Wishbough` : tree.code ? `${tree.name} — a tree by ${tree.owner} · Wishbough` : 'Tree not found · Wishbough';
+  const waiting = tree.wishCount == null ? 'Wishes are waiting' : `${tree.wishCount} ${tree.wishCount === 1 ? 'wish is' : 'wishes are'} waiting`;
+  const desc = locked
+    ? 'This tree is private. Enter the passcode shared with you to visit.'
+    : tree.code
+      ? `${waiting} on this tree. Hang an ornament with a wish. Opens ${openingLabel(tree)}.`
+      : 'This tree could not be found.';
+  return `${pageHead(title, desc, url, { noindex: !!locked })}
+<body class="tree-page${locked ? ' is-locked' : ''}" data-code="${esc(tree.code)}" data-known="${tree.code ? '1' : '0'}" data-name="${esc(tree.name)}" data-owner="${esc(tree.owner)}">
 <div class="snow-layer" aria-hidden="true"></div>
 <header class="topbar"></header>
 <main class="tree-main">
   <section class="tree-hero">
-    <p class="eyebrow" id="treeEyebrow">${tree.code ? `A ${esc(occasionName)} tree by ${esc(tree.owner)}` : 'Oops'}</p>
+    <p class="eyebrow" id="treeEyebrow">${locked ? '🔒 Private tree' : tree.code ? `A ${esc(occasionName)} tree by ${esc(tree.owner)}` : 'Oops'}</p>
     <h1 class="tree-title" id="treeTitle">${tree.code ? esc(tree.name) : 'This tree drifted away'}</h1>
-    <p class="tree-sub" id="treeSub">${tree.code
-      ? (openNow
-        ? `Wishes are <strong>open</strong> — tap any ornament to read it.`
-        : `Hang an ornament with a wish. Every wish on this tree stays sealed until <strong>${esc(openingLabel(tree))}</strong>.`)
-      : 'The link may be mistyped, or the tree was never planted. Why not start your own?'}</p>
+    <p class="tree-sub" id="treeSub">${locked
+      ? 'Enter the passcode shared with you to visit this tree.'
+      : tree.code
+        ? (openNow
+          ? `Wishes are <strong>open</strong> — tap any ornament to read it.`
+          : `Hang an ornament with a wish. Every wish on this tree stays sealed until <strong>${esc(openingLabel(tree))}</strong>.`)
+        : 'The link may be mistyped, or the tree was never planted. Why not start your own?'}</p>
     ${tree.note ? `<p class="tree-note" id="treeNote">“${esc(tree.note)}”</p>` : `<p class="tree-note" id="treeNote" hidden></p>`}
   </section>
   <section class="tree-stage">
     <div class="counters">
-      <span class="pill" id="wishCount">${tree.wishCount} ${tree.wishCount === 1 ? 'wish' : 'wishes'}</span>
+      <span class="pill" id="wishCount">${tree.wishCount == null ? 'Wishes' : `${tree.wishCount} ${tree.wishCount === 1 ? 'wish' : 'wishes'}`}</span>
       <span class="pill pill-muted" id="openPill">${openNow ? 'wishes open' : 'opens ' + esc(openingLabel(tree))}</span>
     </div>
     <p class="tree-countdown" id="treeCountdown" aria-live="polite" hidden></p>
@@ -855,11 +1231,14 @@ function renderTreePage(tree, wishes, openNow) {
     <div class="tree-tools" id="treeTools" hidden>
       <button class="btn btn-primary" id="hangBtn">Hang a wish</button>
       <button class="btn btn-gold" id="revealWishes" hidden>Open wishes one by one</button>
+      <button class="btn btn-gold" id="reviewBtn" hidden>Review wishes</button>
       <button class="btn btn-ghost" id="openingCalendar" hidden>Add opening to calendar</button>
       <button class="btn btn-ghost" id="shareBtn">Invite friends</button>
       <button class="btn btn-ghost" id="giftBtn">Send a gift</button>
       <button class="btn btn-ghost" id="favBtn" aria-pressed="false">☆ Save tree</button>
+      <button class="btn btn-ghost" id="privacyBtn">Privacy</button>
       <button class="btn btn-ghost" id="redecorateBtn" hidden>Redecorate</button>
+      <button class="btn btn-ghost" id="manageBtn" hidden>Manage tree</button>
     </div>
   </section>
   <section class="sealed-strip">
@@ -876,7 +1255,7 @@ function renderTreePage(tree, wishes, openNow) {
   ${tree.code ? '' : '<a class="btn btn-primary" href="/create">Create my tree</a>'}
 </main>
 <footer class="site-footer"></footer>
-<script>window.__TREE__ = ${JSON.stringify({ tree, wishes, open: !!openNow }).replace(/</g, '\\u003c')};</script>
+<script>window.__TREE__ = ${JSON.stringify({ tree, wishes, open: !!openNow, locked: !!locked }).replace(/</g, '\\u003c')};</script>
 <script src="/js/tree-art.js"></script>
 <script src="/js/gl3d.js"></script>
 <script src="/js/app.js"></script>
@@ -888,6 +1267,7 @@ function renderTreePage(tree, wishes, openNow) {
 <script src="/js/wish-keepsake.js"></script>
 <script src="/js/voice-recorder.js"></script>
 <script src="/js/tree-sharing.js"></script>
+<script src="/js/tree-manage.js"></script>
 <script src="/js/dialog-focus.js"></script>
 <script src="/js/tree-view-controls.js"></script>
 <script src="/js/wish-constellation.js"></script>
@@ -902,17 +1282,28 @@ app.get('/t/:code', (req, res) => {
     return res.status(404).send(renderTreePage({ ...FALLBACK_TREE }, []));
   }
   const tok = tokenOf(req);
-  const tree = publicTree(t);
-  tree.isOwner = !!tok && normTok(tok) !== '' && normTok(tok) === normTok(t.ownerToken);
+  if (!hasTreeAccess(t, req)) {
+    const lockedTree = {
+      code: t.code, name: t.name, owner: t.owner, style: 'forest', topper: 'star', note: '', wishCount: 0,
+      createdAt: t.createdAt, openDate: t.openDate, scheduledOpening: !!t.scheduledOpening, occasion: t.occasion || 'christmas',
+      scene: 'classic', pet: 'none', private: true, paused: true, full: false, hideNames: false, hideCount: false, isOwner: false
+    };
+    return res.set(NO_STORE).send(renderTreePage(lockedTree, [], false, true));
+  }
+  const isOwner = isTreeOwner(t, tok);
+  const tree = publicTree(t, isOwner);
+  tree.isOwner = isOwner;
+  if (isOwner) { tree.pendingCount = t.wishes.filter(isPending).length; tree.settings = ownerSettings(t); }
   const open = treeGloballyOpen(t);
-  res.set(NO_STORE).send(renderTreePage(tree, t.wishes.map(w => publicWish(w, tok, t)), open));
+  res.set(NO_STORE).send(renderTreePage(tree, visibleWishes(t, tok), open));
 });
 
 // lightweight re-validation used after hanging a wish (keeps the tree fresh)
 app.get('/api/trees/:code/open-state', (req, res) => {
   const t = db.trees[req.params.code];
   if (!t) return res.status(404).json({ error: 'Tree not found' });
-  res.set(NO_STORE).json({ open: treeGloballyOpen(t), wishes: t.wishes.map(w => publicWish(w, tokenOf(req), t)) });
+  if (!hasTreeAccess(t, req)) return denyLocked(res);
+  res.set(NO_STORE).json({ open: treeGloballyOpen(t), wishes: visibleWishes(t, tokenOf(req)) });
 });
 
 /* ---------------------------- santa reveal page ---------------------------- */
@@ -982,6 +1373,7 @@ app.use((req, res) => {
 // Make every record safe, even data written by older versions of the app.
 function migrate(dbIn) {
   if (!dbIn.trees) dbIn.trees = {};
+  if (!Array.isArray(dbIn.reports)) dbIn.reports = [];
   let fixed = 0;
   Object.values(dbIn.trees).forEach(t => {
     if (typeof t.ownerToken !== 'string' || !t.ownerToken) { t.ownerToken = ''; fixed++; }
@@ -990,9 +1382,13 @@ function migrate(dbIn) {
       if (typeof w.senderToken !== 'string') { w.senderToken = ''; fixed++; }
       if (typeof w.public !== 'boolean') { w.public = false; fixed++; }
       if (typeof w.anonymous !== 'boolean') { w.anonymous = false; fixed++; }
+      // Wishes stored before moderation existed are approved by definition.
+      if (typeof w.approved !== 'boolean') w.approved = true;
     });
     if (!t.style) t.style = 'forest';
     if (!t.topper) t.topper = 'star';
+    // Trees stored before owner settings existed get the open defaults.
+    t.settings = normalizeSettings(t.settings);
   });
   if (fixed) console.log(`migration: repaired ${fixed} field(s) in stored data`);
   return dbIn;

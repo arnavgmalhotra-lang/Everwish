@@ -33,7 +33,7 @@
       statCard('trees', s.trees), statCard('wishes', s.wishes),
       statCard('feedback', s.feedback), statCard('gifts', s.gifts),
       statCard('santa draws', s.santa), statCard('wish lists', s.wishlists),
-      statCard('open trees', s.openTrees), statCard('storage', s.storage),
+      statCard('open trees', s.openTrees), statCard('reports', s.reports), statCard('storage', s.storage),
       statCard('wishes open', s.openNow ? 'yes' : 'Dec 25')
     ].join('');
 
@@ -42,7 +42,7 @@
         <span class="mr-tree">${DecoArt.treeSVG({ style: t.style, topper: t.topper })}</span>
         <span class="mr-body">
           <span class="mr-title">${escapeHtml(t.name)}</span>
-          <span class="mr-sub">by ${escapeHtml(t.owner)} · ${t.wishes} wishes · ${new Date(t.createdAt).toLocaleDateString()}${t.autoOpen ? ' · force-open' : ''}${t.hasOwner ? '' : ' · legacy'}</span>
+          <span class="mr-sub">by ${escapeHtml(t.owner)} · ${t.wishes} ${t.wishes === 1 ? 'wish' : 'wishes'}${t.pending ? ' · ' + t.pending + ' pending' : ''} · ${new Date(t.createdAt).toLocaleDateString()}${t.autoOpen ? ' · force-open' : ''}${t.hasOwner ? '' : ' · legacy'}${t.private ? ' · private' : ''}${t.paused ? ' · paused' : ''}${t.moderated ? ' · moderated' : ''}</span>
         </span>
         <span style="display:flex;gap:6px;flex-wrap:wrap">
           <a class="chip-btn" href="/t/${encodeURIComponent(t.code)}" target="_blank" rel="noopener">Open</a>
@@ -83,6 +83,35 @@
     }));
 
     await loadMusic();
+    let rep = { reports: [] }, repError = '';
+    try { rep = await adminApi('/reports'); } catch (e) { repError = e.message || 'Could not load reports.'; }
+    const REASONS = { harassment: 'Harassment or bullying', 'personal-info': 'Private information', spam: 'Spam or advertising', sexual: 'Sexual content', other: 'Something else' };
+    $('admReports').innerHTML = repError ? `<p class="muted small">${escapeHtml(repError)}</p>` : rep.reports.length ? rep.reports.map(x => `
+      <div class="mini-row report-row" style="cursor:default">
+        <div class="report-body">
+          <span class="mr-title"><span class="report-reason">${escapeHtml(REASONS[x.reason] || x.reason)}</span> · ${escapeHtml(x.treeName || 'deleted tree')}</span>
+          <span class="mr-sub">From ${escapeHtml(x.from || 'unknown')} · ${new Date(x.createdAt).toLocaleString()}</span>
+          ${x.message ? `<span class="report-text">${escapeHtml(x.message)}</span>` : '<span class="mr-sub">This wish is no longer on the tree.</span>'}
+          ${x.details ? `<span class="mr-sub">Reporter note: ${escapeHtml(x.details)}</span>` : ''}
+        </div>
+        <span style="display:flex;gap:6px;flex-wrap:wrap">
+          ${x.treeExists ? `<a class="chip-btn" href="/t/${encodeURIComponent(x.treeCode)}" target="_blank" rel="noopener">Open tree</a>` : ''}
+          ${x.wishExists ? `<button class="chip-btn danger" data-report-del="${escapeHtml(x.treeCode)}/${escapeHtml(x.wishId)}">Delete wish</button>` : ''}
+          <button class="chip-btn" data-report-dismiss="${escapeHtml(x.id)}">Dismiss</button>
+        </span>
+      </div>`).join('') : '<p class="muted small">No reported wishes.</p>';
+
+    $('admReports').querySelectorAll('[data-report-dismiss]').forEach(b => b.addEventListener('click', async () => {
+      try { await adminApi('/reports/' + encodeURIComponent(b.dataset.reportDismiss), { method: 'DELETE' }); toast('Report dismissed'); load(); }
+      catch (e) { toast(e.message); }
+    }));
+    $('admReports').querySelectorAll('[data-report-del]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Delete this wish from the tree? Its attachments are removed too.')) return;
+      const [treeCode, wishId] = b.dataset.reportDel.split('/');
+      try { await adminApi('/trees/' + encodeURIComponent(treeCode) + '/wishes/' + encodeURIComponent(wishId), { method: 'DELETE' }); toast('Wish deleted'); load(); }
+      catch (e) { toast(e.message); }
+    }));
+
     const f = await adminApi('/feedback');
     $('admFeedback').innerHTML = f.feedback.length ? f.feedback.map(x => `
       <div class="mini-row" style="cursor:default">

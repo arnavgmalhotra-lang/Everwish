@@ -1,7 +1,7 @@
 /* Deco My Tree — tree page: 3D stage, hang wishes, sealed viewer, gifts, favourites */
 (function () {
   'use strict';
-  const { icon, api, toast, escapeHtml, mine, favCodes, toggleFav } = window.DM;
+  const { icon, api, toast, escapeHtml, mine, favCodes, toggleFav, treeAccess, setTreeAccess, forgetTree, flash } = window.DM;
   DMChrome.mount({ active: 'tree' });
 
   const boot = window.__TREE__ || { tree: null, wishes: [], open: false };
@@ -20,6 +20,9 @@
     giftBtn: document.getElementById('giftBtn'),
     favBtn: document.getElementById('favBtn'),
     redecorateBtn: document.getElementById('redecorateBtn'),
+    manageBtn: document.getElementById('manageBtn'),
+    reviewBtn: document.getElementById('reviewBtn'),
+    privacyBtn: document.getElementById('privacyBtn'),
     viewToggle: document.getElementById('viewToggle')
   };
   const isKnown = document.body.dataset.known === '1';
@@ -50,7 +53,6 @@
     const calendar = document.getElementById('openingCalendar');
     if (pill) pill.textContent = wishesOpen ? 'wishes open' : 'opens ' + label;
     if (hint) hint.textContent = wishesOpen ? 'Tap an ornament to read any wish available to you.' : 'Sealed until ' + label + ' — you can see who sent each one, not what it says.';
-    if (el.sub && tree.scheduledOpening) el.sub.textContent = wishesOpen ? 'Your wishes are ready to open.' : 'Hang an ornament with a wish. Wishes open ' + label + '.';
     if (reveal) reveal.hidden = !(isOwner && wishesOpen && wishes.some(w => w.opened));
     if (calendar) calendar.hidden = !tree.scheduledOpening || wishesOpen;
     if (!countdown) return;
@@ -71,7 +73,9 @@
   }
 
   const PAGE_SIZE = 12;
-  const pageCount = () => Math.max(1, Math.ceil((tree ? tree.wishCount : 0) / PAGE_SIZE));
+  // Paging follows the wishes actually listed, which is all the viewer may see.
+  const pageCount = () => Math.max(1, Math.ceil(wishes.length / PAGE_SIZE));
+  const countHidden = () => !!(tree && tree.hideCount) && !isOwner;
 
   const SCENES = ['classic', 'starry', 'hearth', 'snowglobe', 'aurora', 'moonlight'];
   const PETS = { none: '', cat: '🐈', dog: '🐕', owl: '🦉', reindeer: '🦌' };
@@ -91,7 +95,6 @@
 
   /* ------------------------------- drawing ------------------------------- */
   function drawArt() {
-    const total = tree.wishCount;
     const start = page * PAGE_SIZE;
     const list = wishes.slice(start, start + PAGE_SIZE);
     const ORDER = [2, 0, 4, 1, 3, 5, 7, 6, 8, 10, 9, 11];
@@ -102,7 +105,7 @@
       g.addEventListener('click', () => openWish(g.dataset.wish));
     });
     applyDecorations();
-    renderPager(total);
+    renderPager(wishes.length);
   }
 
   function draw3D() {
@@ -124,7 +127,7 @@
     el.area.classList.remove('is-3d');
     if (glView) { glView.destroy(); glView = null; }
     WishConstellation.render(el.area, wishes.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), openWish);
-    renderPager(tree.wishCount);
+    renderPager(wishes.length);
   }
 
   function renderPager(total) {
@@ -133,9 +136,10 @@
     if (!['art', 'constellation'].includes(view) || total <= PAGE_SIZE) return;
     const nav = document.createElement('div');
     nav.className = 'tree-pager';
+    const pageLabel = countHidden() ? `Page ${page + 1}` : `Page ${page + 1} of ${pageCount()}`;
     nav.innerHTML = `
       <button class="chip-btn" id="prevPage" ${page === 0 ? 'disabled' : ''}>← Previous 12</button>
-      <span class="pill">Page ${page + 1} of ${pageCount()}</span>
+      <span class="pill">${pageLabel}</span>
       <button class="chip-btn" id="nextPage" ${page >= pageCount() - 1 ? 'disabled' : ''}>Next 12 →</button>`;
     el.tools.insertAdjacentElement('afterend', nav);
     nav.querySelector('#prevPage').onclick = () => { if (page > 0) { page--; draw(); } };
@@ -146,7 +150,7 @@
 
   function renderCounts() {
     const n = tree ? tree.wishCount : 0;
-    el.wishCount.textContent = `${n} ${n === 1 ? 'wish' : 'wishes'}`;
+    el.wishCount.textContent = n == null ? 'Wishes' : `${n} ${n === 1 ? 'wish' : 'wishes'}`;
   }
 
   function renderSealedList() {
@@ -155,13 +159,15 @@
     const sort = document.getElementById('wishSort');
     const visible = WishFinder.find(wishes, search.value, filter.value, sort.value);
     const results = document.getElementById('wishResults');
-    results.textContent = wishes.length ? `${visible.length} of ${wishes.length} ${wishes.length === 1 ? 'wish' : 'wishes'} shown` : '';
+    results.textContent = wishes.length
+      ? (countHidden() ? 'Showing wishes' : `${visible.length} of ${wishes.length} ${wishes.length === 1 ? 'wish' : 'wishes'} shown`)
+      : '';
     const items = visible.map(w => {
       const mineWish = w.preview != null;
-      const openWishNow = w.opened;
-      return `<li><button type="button" class="sealed-item" data-wish="${escapeHtml(w.id)}" title="${mineWish ? 'Your wish' : openWishNow ? 'Wish is open — tap to read' : wishesOpen ? 'Private wish' : 'Sealed until ' + openLabel()}">
+      const status = TreeManage.wishStatus(w, wishesOpen, openLabel());
+      return `<li><button type="button" class="sealed-item${w.pending ? ' is-pending' : ''}" data-wish="${escapeHtml(w.id)}" title="${escapeHtml(status.title)}">
         ${DecoArt.ornamentSVG(w.ornament)}
-        <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">${mineWish ? '· your wish' : openWishNow ? '· open · read it' : wishesOpen ? '· private' : '· sealed'}</span></span>
+        <span>${mineWish ? 'You' : escapeHtml(w.from)} <span class="lock">· ${escapeHtml(status.lock)}</span></span>
       </button></li>`;
     }).join('');
     el.sealedList.innerHTML = items || (wishes.length
@@ -190,7 +196,7 @@
     backdrop = box;
     box.className = 'modal-backdrop';
     box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" tabindex="-1">
-      <button class="close" aria-label="Close">✕</button>${html}</div>`;
+      <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>${html}</div>`;
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add('open'));
     const dialog = box.querySelector('.modal');
@@ -218,6 +224,8 @@
 
   /* ------------------------------ hang a wish ------------------------------ */
   function openHang() {
+    if (tree && tree.paused) return toast('New wishes are paused on this tree.');
+    if (tree && tree.full) return toast('This tree has reached its wish limit.');
     const suggested = DecoArt.ornamentIds[Math.floor(Math.random() * DecoArt.ornamentIds.length)];
     const html = `
       <h2>Hang a wish</h2>
@@ -326,7 +334,7 @@
         draftButtons.forEach(button => { button.disabled = true; });
         submit.textContent = 'Hanging your ornament…';
         try {
-          await api(`/trees/${encodeURIComponent(code)}/wishes`, {
+          const sent = await api(`/trees/${encodeURIComponent(code)}/wishes`, {
             method: 'POST',
             body: {
               message, ornament: selected,
@@ -337,7 +345,9 @@
           });
           const draftRemoved = WishDrafts.discard(storage(), code);
           close();
-          toast(draftRemoved ? 'Your ornament is hanging! 🎄' : 'Your wish was sent, but the local draft could not be removed.');
+          const pending = !!(sent.wish && sent.wish.pending);
+          toast((pending ? 'Your wish was sent — it appears once the tree owner approves it.' : 'Your ornament is hanging! 🎄') +
+            (draftRemoved ? '' : ' The local draft could not be removed.'));
           await reload();
           if (glView && !glView.fallback) glView.setWishes(wishes.slice(0, 20).map(w => ({ id: w.id, ornament: w.ornament })));
           maybeCelebrate();
@@ -370,9 +380,24 @@
     }
   }
 
+  // Private trees: every attachment request carries the unlock token too.
+  const accessHeaders = () => { const access = treeAccess(code); return access ? { 'x-tree-access': access } : {}; };
+  const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'video/webm': 'webm', 'video/mp4': 'mp4' };
+  // Offer the media a visitor is already allowed to see as a file download.
+  function addDownload(box, afterSelector, url, type, name, label) {
+    const anchor = box.querySelector(afterSelector);
+    if (!anchor) return;
+    const link = document.createElement('a');
+    link.className = 'chip-btn media-download';
+    link.href = url;
+    link.download = name + '.' + (MEDIA_EXT[type] || 'bin');
+    link.textContent = label;
+    anchor.insertAdjacentElement('afterend', link);
+  }
+
   async function photoRequest(wid, method, file) {
     const res = await fetch(`/api/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/photo`, {
-      method, headers: { 'x-deco-token': DM.deviceToken(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
+      method, headers: { 'x-deco-token': DM.deviceToken(), ...accessHeaders(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -383,7 +408,7 @@
 
   async function voiceRequest(wid, method, file) {
     const res = await fetch(`/api/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/voice`, {
-      method, headers: { 'x-deco-token': DM.deviceToken(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
+      method, headers: { 'x-deco-token': DM.deviceToken(), ...accessHeaders(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -394,13 +419,69 @@
 
   async function videoRequest(wid, method, file) {
     const res = await fetch(`/api/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/video`, {
-      method, headers: { 'x-deco-token': DM.deviceToken(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
+      method, headers: { 'x-deco-token': DM.deviceToken(), ...accessHeaders(), ...(file ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: file || undefined
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || 'Video request failed. Please try again.');
     }
     return res;
+  }
+
+  /* -------------------------- report, approve, delete ------------------------ */
+  function reportFormHtml() {
+    return `<form class="wish-report" id="wishReportForm" hidden>
+      <label class="field"><span class="label">Why are you reporting this wish?</span><select id="reportReason">${TreeManage.reportOptions('')}</select></label>
+      <label class="field"><span class="label">Anything else? (optional)</span><textarea id="reportDetails" maxlength="300" rows="3" placeholder="Up to 300 characters"></textarea></label>
+      <div class="response-actions"><button type="button" class="btn btn-ghost btn-sm" id="reportSend">Send report</button></div>
+    </form>`;
+  }
+  function wireReport(box, wid) {
+    const toggle = box.querySelector('#wishReportToggle'), form = box.querySelector('#wishReportForm');
+    if (!toggle || !form) return;
+    const status = box.querySelector('#wishActionStatus');
+    toggle.addEventListener('click', () => {
+      form.hidden = !form.hidden;
+      toggle.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) form.querySelector('#reportReason').focus();
+    });
+    form.querySelector('#reportSend').addEventListener('click', async () => {
+      const send = form.querySelector('#reportSend');
+      send.disabled = true; status.textContent = 'Sending…';
+      try {
+        const d = await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/report`, {
+          method: 'POST', body: { reason: form.querySelector('#reportReason').value, details: form.querySelector('#reportDetails').value }
+        });
+        if (backdrop !== box) return;
+        form.remove(); toggle.remove();
+        status.textContent = d.already ? 'You already reported this wish. The site admin will take a look.' : 'Thank you. The site admin will take a look.';
+      } catch (err) {
+        if (backdrop !== box) return;
+        status.textContent = err.message || 'Could not send the report.';
+        send.disabled = false;
+      }
+    });
+  }
+  async function approveWish(wid, button) {
+    button.disabled = true;
+    try {
+      await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}/approve`, { method: 'POST' });
+      toast('Wish approved — it is on the tree now');
+      return true;
+    } catch (err) { toast(err.message || 'Could not approve this wish.'); button.disabled = false; return false; }
+  }
+  async function deleteWish(wid, button, mineWish, after) {
+    const question = mineWish
+      ? 'Delete your wish? Its photo, voice, video and any reply are removed too. This cannot be undone.'
+      : 'Delete this wish? Its attachments and any reply are removed too. This cannot be undone.';
+    if (!confirm(question)) return false;
+    button.disabled = true;
+    try {
+      await api(`/trees/${encodeURIComponent(code)}/wishes/${encodeURIComponent(wid)}`, { method: 'DELETE' });
+      toast('Wish deleted');
+      if (after) after();
+      return true;
+    } catch (err) { toast(err.message || 'Could not delete this wish.'); button.disabled = false; return false; }
   }
 
   /* ------------------------------- open a wish ----------------------------- */
@@ -475,11 +556,25 @@
               <p class="small muted" id="replyStatus" aria-live="polite"></p>` :
               reply ? `<p>${escapeHtml(reply.reaction)} ${escapeHtml(reply.message).replace(/\n/g, '<br>')}</p>` : '<p class="small muted">No reply yet. Check back later.</p>'}
           </section>` : '';
+        const pendingHtml = w.pending ? `<p class="wish-pending-note">${w.canApprove
+          ? 'This wish is waiting for you to approve it. Only you and the sender can see it until you do.'
+          : 'Your wish is waiting for the tree owner to approve it. Only you and the owner can see it.'}</p>` : '';
+        const actionsHtml = (w.pending || w.canDelete || w.canReport) ? `
+          <section class="wish-actions" aria-label="Wish actions">
+            <div class="response-actions">
+              ${w.canApprove ? '<button type="button" class="btn btn-primary btn-sm" id="wishApprove">Approve wish</button>' : ''}
+              ${w.canDelete ? `<button type="button" class="btn btn-ghost btn-sm danger" id="wishDelete">${mineWish ? 'Delete my wish' : 'Delete wish'}</button>` : ''}
+              ${w.canReport ? '<button type="button" class="chip-btn" id="wishReportToggle" aria-expanded="false" aria-controls="wishReportForm">Report a problem</button>' : ''}
+            </div>
+            ${w.canReport ? reportFormHtml() : ''}
+            <p class="small muted" id="wishActionStatus" aria-live="polite"></p>
+          </section>` : '';
         modalBox.querySelector('.wish-view').innerHTML = `
           <div class="big-orn">${DecoArt.ornamentSVG(w.ornament)}</div>
           <h2 style="margin-top:6px">From ${escapeHtml(w.from)}</h2>
           <p class="wish-msg">${escapeHtml(w.message).replace(/\n/g, '<br>')}</p>
           <p class="small muted">Hung with love · ${wishesOpen ? 'opened with love' : 'opens ' + escapeHtml(openLabel())}</p>
+          ${pendingHtml}
           ${photoHtml}
           ${voiceHtml}
           ${videoHtml}
@@ -492,6 +587,7 @@
             <button type="button" class="btn btn-ghost btn-sm" id="keepsakeDownload">Download text keepsake</button>
             <p class="small muted" id="keepsakeStatus" aria-live="polite"></p>
           </section>
+          ${actionsHtml}
           ${sequence && sequence.length ? '<button class="btn btn-primary btn-sm" id="nextWish">Open next wish →</button>' : ''}`;
         modalBox.querySelector('.modal').setAttribute('aria-label', 'Wish from ' + w.from);
         if (w.hasPhoto) {
@@ -500,6 +596,7 @@
             const url = URL.createObjectURL(blob); modalBox.trackPhoto(url);
             const img = modalBox.querySelector('#wishPhotoPreview');
             img.src = url; img.hidden = false;
+            addDownload(modalBox, '#wishPhotoPreview', url, blob.type, 'wishbough-photo-' + wid, '⬇ Download photo');
             modalBox.querySelector('#photoLoading').textContent = '';
           }).catch(err => {
             if (backdrop === modalBox) modalBox.querySelector('#photoLoading').textContent = err.message;
@@ -539,6 +636,7 @@
             if (backdrop !== modalBox) return;
             const url = URL.createObjectURL(blob); modalBox.trackPhoto(url);
             const player = modalBox.querySelector('#voicePlayback'); player.src = url; player.hidden = false;
+            addDownload(modalBox, '#voicePlayback', url, blob.type, 'wishbough-voice-' + wid, '⬇ Download voice wish');
             voiceLoad.hidden = true; status.textContent = 'Voice wish ready. Press play.';
           } catch (err) { if (backdrop === modalBox) { status.textContent = err.message; voiceLoad.disabled = false; } }
         });
@@ -583,6 +681,7 @@
             if (backdrop !== modalBox) return;
             const url = URL.createObjectURL(blob); modalBox.trackPhoto(url);
             const player = modalBox.querySelector('#videoPlayback'); player.src = url; player.hidden = false;
+            addDownload(modalBox, '#videoPlayback', url, blob.type, 'wishbough-video-' + wid, '⬇ Download video');
             videoLoad.hidden = true; status.textContent = 'Video wish ready. Press play.';
           } catch (err) { if (backdrop === modalBox) { status.textContent = err.message; videoLoad.disabled = false; } }
         });
@@ -659,19 +758,55 @@
         }
         if (saveReply) saveReply.addEventListener('click', () => sendReply(false));
         if (removeReply) removeReply.addEventListener('click', () => sendReply(true));
+        const approveBtn = modalBox.querySelector('#wishApprove');
+        if (approveBtn) approveBtn.addEventListener('click', async () => {
+          if (backdrop !== modalBox) return;
+          if (await approveWish(wid, approveBtn)) { close(); await reload(); }
+        });
+        const deleteBtn = modalBox.querySelector('#wishDelete');
+        if (deleteBtn) deleteBtn.addEventListener('click', async () => {
+          if (backdrop !== modalBox) return;
+          if (await deleteWish(wid, deleteBtn, mineWish, close)) await reload();
+        });
+        wireReport(modalBox, wid);
         const nextWish = modalBox.querySelector('#nextWish');
         if (nextWish) nextWish.addEventListener('click', () => { close(); openWish(sequence[0], sequence.slice(1)); });
       } catch (err) {
         if (backdrop !== modalBox) return;
-        if (err.status === 403 && err.data && err.data.sealed === false) {
-          body.textContent = 'This wish is private to the tree owner and its sender.';
-        } else if (err.status === 403) {
+        // A sealed or private wish can still be reported by someone who is not its sender,
+        // and the owner can remove it without ever reading it.
+        const reportHtml = !mineWish && local && local.pending !== true ? `
+          <section class="wish-actions" aria-label="Wish actions">
+            <div class="response-actions"><button type="button" class="chip-btn" id="wishReportToggle" aria-expanded="false" aria-controls="wishReportForm">Report a problem</button></div>
+            ${reportFormHtml()}
+            <p class="small muted" id="wishActionStatus" aria-live="polite"></p>
+          </section>` : '';
+        const ownerDeleteHtml = isOwner && local ? `
+          <section class="wish-actions" aria-label="Wish actions">
+            <div class="response-actions"><button type="button" class="btn btn-ghost btn-sm danger" id="wishDelete">Delete wish</button></div>
+          </section>` : '';
+        const showSealed = err.status === 403 && !(err.data && err.data.locked);
+        if (showSealed && err.data && err.data.sealed === false) {
+          body.outerHTML = `<p class="muted">This wish is private to the tree owner and its sender.</p>${ownerDeleteHtml}${reportHtml}`;
+        } else if (showSealed) {
           body.outerHTML = `
             <div class="badge-sealed">SEALED<br>UNTIL<br>OPENING</div>
             <p style="font-weight:700;color:var(--ink-soft)">This wish from <b>${escapeHtml(err.data && err.data.from ? err.data.from : 'a friend')}</b> is sealed until ${escapeHtml(openLabel())}.</p>
-            <p class="small muted">Only the person who wrote it can read it before then.</p>`;
+            <p class="small muted">Only the person who wrote it can read it before then.</p>
+            ${ownerDeleteHtml}
+            ${reportHtml}`;
+        } else if (err.status === 403) {
+          body.textContent = 'This tree is private. Enter its passcode to visit.';
         } else {
           body.textContent = err.message || 'This wish could not be opened.';
+        }
+        if (showSealed) {
+          wireReport(modalBox, wid);
+          const sealedDelete = modalBox.querySelector('#wishDelete');
+          if (sealedDelete) sealedDelete.addEventListener('click', async () => {
+            if (backdrop !== modalBox) return;
+            if (await deleteWish(wid, sealedDelete, false, close)) await reload();
+          });
         }
       }
     });
@@ -704,7 +839,8 @@
       <label class="field"><span class="label">Invitation message</span><textarea id="inviteText" rows="4" maxlength="500"></textarea></label>
       <label class="field"><span class="label">Tree link</span><input id="inviteLink" readonly></label>
       <div class="response-actions invite-actions"><button class="btn btn-primary btn-sm" type="button" id="inviteShare">Share invitation</button><button class="btn btn-ghost btn-sm" type="button" id="inviteCopy">Copy invitation</button><button class="btn btn-ghost btn-sm" type="button" id="inviteCopyLink">Copy link</button></div>
-      <p class="small muted" id="inviteStatus" aria-live="polite">Anyone with this link can visit your tree. Wish privacy and opening rules still apply.</p>`, () => {
+      <p class="small muted" id="inviteStatus" aria-live="polite">Anyone with this link can visit your tree. Wish privacy and opening rules still apply.</p>
+      ${tree && tree.private ? '<p class="note-strip" id="invitePrivate"><span aria-hidden="true">🔒</span><span>This tree is private. Friends also need the passcode you set — it is never part of the link.</span></p>' : ''}`, () => {
       const box = backdrop;
       const text = box.querySelector('#inviteText'), link = box.querySelector('#inviteLink'), status = box.querySelector('#inviteStatus');
       text.value = TreeSharing.invitation(tree, wishesOpen, openLabel()); link.value = url;
@@ -788,11 +924,219 @@
     });
   });
 
+  /* --------------------------- owner: manage tree --------------------------- */
+  function downloadFile(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  async function fetchExport() {
+    const res = await fetch('/api/trees/' + encodeURIComponent(code) + '/export', { headers: { 'x-deco-token': DM.deviceToken() } });
+    if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || 'Export failed. Try again.'); }
+    return res.json();
+  }
+
+  async function openManage() {
+    let data;
+    try { data = await api('/trees/' + encodeURIComponent(code)); }
+    catch (err) { return toast(err.message || 'Could not load your settings.'); }
+    tree = data.tree;
+    const s = tree.settings || { private: !!tree.private, paused: !!tree.paused, maxWishes: 0, hideNames: !!tree.hideNames, hideCount: !!tree.hideCount, approve: false, pendingCount: 0 };
+    const hasPasscode = !!s.private;
+    modal(`<h2>Manage your tree</h2>
+      <p class="muted small">You decide who can visit, who can hang wishes and what visitors see.</p>
+
+      <section class="manage-section">
+        <h3>Privacy &amp; access</h3>
+        <label class="check"><input type="checkbox" id="setPrivate" ${s.private ? 'checked' : ''}> <span>Require a passcode to visit <span class="muted">(private tree)</span></span></label>
+        <div id="passcodeRow" ${s.private ? '' : 'hidden'}>
+          <label class="field"><span class="label">${hasPasscode ? 'Change passcode (optional)' : 'Passcode'}</span><input type="text" id="setPasscode" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${hasPasscode ? 'Leave blank to keep the current one' : '4–40 characters'}"></label>
+          <p class="small muted">Friends type this on the lock screen. It is never part of the link. Changing it signs out anyone who used the old one.</p>
+        </div>
+      </section>
+
+      <section class="manage-section">
+        <h3>Contributions</h3>
+        <label class="check"><input type="checkbox" id="setPaused" ${s.paused ? 'checked' : ''}> <span>Pause new wishes</span></label>
+        <label class="check"><input type="checkbox" id="setApprove" ${s.approve ? 'checked' : ''}> <span>Review wishes before they appear <span class="muted">(you approve each one)</span></span></label>
+        <label class="field"><span class="label">Wish limit</span><input type="number" id="setMax" min="0" max="500" step="1" inputmode="numeric" value="${Number(s.maxWishes) || 0}"><span class="counter"><span>0 means no limit${s.pendingCount ? ' · ' + s.pendingCount + ' waiting for approval' : ''}</span></span></label>
+      </section>
+
+      <section class="manage-section">
+        <h3>What visitors see</h3>
+        <label class="check"><input type="checkbox" id="setHideNames" ${s.hideNames ? 'checked' : ''}> <span>Hide sender names from other visitors</span></label>
+        <label class="check"><input type="checkbox" id="setHideCount" ${s.hideCount ? 'checked' : ''}> <span>Hide the wish count and keep this tree off the leaderboard</span></label>
+      </section>
+
+      <section class="manage-section">
+        <h3>Your data</h3>
+        <p class="small muted">This tree, its wishes and any attachments are stored for as long as you keep it. There are no accounts: you own the tree from the browser you created it in. Export a copy any time, or delete everything.</p>
+        <div class="response-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="exportJson">Export tree data (JSON)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="exportBook">Download keepsake book (.txt)</button>
+        </div>
+        <div class="danger-zone">
+          <button type="button" class="btn btn-ghost btn-sm danger" id="deleteTreeStart">Delete this tree…</button>
+          <div id="deleteTreeConfirm" hidden>
+            <p class="small">This permanently deletes the tree, every wish, reply and attachment. It cannot be undone.</p>
+            <label class="field"><span class="label">Type <b>DELETE</b> to confirm</span><input type="text" id="deleteTreeWord" autocomplete="off"></label>
+            <div class="response-actions"><button type="button" class="btn btn-ghost btn-sm danger" id="deleteTreeGo" disabled>Delete permanently</button><button type="button" class="btn btn-ghost btn-sm" id="deleteTreeCancel">Keep my tree</button></div>
+          </div>
+        </div>
+        <p class="small muted" id="manageDataStatus" aria-live="polite"></p>
+      </section>
+
+      <button class="btn btn-primary btn-wide" id="settingsSave" style="margin-top:10px">Save settings</button>
+      <p class="small muted" id="manageStatus" aria-live="polite"></p>`, close => {
+      const box = backdrop;
+      const q = sel => box.querySelector(sel);
+      const isPrivate = q('#setPrivate'), passRow = q('#passcodeRow'), passInput = q('#setPasscode');
+      const status = q('#manageStatus'), dataStatus = q('#manageDataStatus'), save = q('#settingsSave');
+      isPrivate.addEventListener('change', () => { passRow.hidden = !isPrivate.checked; if (isPrivate.checked) passInput.focus(); });
+      save.addEventListener('click', async () => {
+        const result = TreeManage.settingsPayload({
+          isPrivate: isPrivate.checked, passcode: passInput.value, hasPasscode,
+          paused: q('#setPaused').checked, maxWishes: q('#setMax').value,
+          hideNames: q('#setHideNames').checked, hideCount: q('#setHideCount').checked, approve: q('#setApprove').checked
+        });
+        if (result.error) { status.textContent = result.error; return; }
+        save.disabled = true; status.textContent = 'Saving…';
+        try {
+          await api('/trees/' + encodeURIComponent(code) + '/settings', { method: 'PATCH', body: result.body });
+          if (backdrop !== box) return;
+          // The owner is recognised by this device, so no visitor token is needed.
+          if (result.body.passcode !== undefined) setTreeAccess(code, '');
+          close();
+          await reload();
+          toast('Settings saved');
+        } catch (err) {
+          if (backdrop !== box) return;
+          status.textContent = err.message || 'Could not save your settings.';
+          save.disabled = false;
+        }
+      });
+      q('#exportJson').addEventListener('click', async () => {
+        dataStatus.textContent = 'Preparing your export…';
+        try {
+          const d = await fetchExport();
+          if (backdrop !== box) return;
+          downloadFile('wishbough-' + TreeManage.slug(tree.name) + '-data.json', JSON.stringify(d, null, 2), 'application/json;charset=utf-8');
+          dataStatus.textContent = 'Export downloaded. Keep it somewhere safe.';
+        } catch (err) { if (backdrop === box) dataStatus.textContent = err.message; }
+      });
+      q('#exportBook').addEventListener('click', async () => {
+        dataStatus.textContent = 'Preparing your keepsake book…';
+        try {
+          const d = await fetchExport();
+          if (backdrop !== box) return;
+          downloadFile('wishbough-' + TreeManage.slug(tree.name) + '-keepsake.txt', TreeManage.keepsakeBook(d), 'text/plain;charset=utf-8');
+          dataStatus.textContent = 'Keepsake book downloaded. Sealed wishes are not included.';
+        } catch (err) { if (backdrop === box) dataStatus.textContent = err.message; }
+      });
+      const delStart = q('#deleteTreeStart'), delConfirm = q('#deleteTreeConfirm'), delWord = q('#deleteTreeWord'), delGo = q('#deleteTreeGo'), delCancel = q('#deleteTreeCancel');
+      delStart.addEventListener('click', () => { delConfirm.hidden = false; delStart.hidden = true; delWord.focus(); });
+      delCancel.addEventListener('click', () => { delConfirm.hidden = true; delStart.hidden = false; delWord.value = ''; delGo.disabled = true; });
+      delWord.addEventListener('input', () => { delGo.disabled = delWord.value.trim().toUpperCase() !== 'DELETE'; });
+      delGo.addEventListener('click', async () => {
+        delGo.disabled = true; dataStatus.textContent = 'Deleting your tree…';
+        try {
+          await api('/trees/' + encodeURIComponent(code), { method: 'DELETE' });
+          forgetTree(code);
+          flash('Your tree was deleted.');
+          location.href = '/me';
+        } catch (err) {
+          if (backdrop !== box) return;
+          dataStatus.textContent = err.message || 'Could not delete this tree.';
+          delGo.disabled = false;
+        }
+      });
+    });
+  }
+  if (el.manageBtn) el.manageBtn.addEventListener('click', openManage);
+
+  /* --------------------------- owner: review wishes -------------------------- */
+  async function openReview() {
+    modal(`<h2>Review wishes</h2><p class="muted small" id="reviewIntro">Loading wishes…</p><div class="review-list" id="reviewList"></div>`, async () => {
+      const box = backdrop;
+      const list = box.querySelector('#reviewList'), intro = box.querySelector('#reviewIntro');
+      const waiting = n => (n === 1 ? '1 wish is waiting for you.' : n + ' wishes are waiting for you.');
+      try {
+        const d = await api('/trees/' + encodeURIComponent(code));
+        if (backdrop !== box) return;
+        tree = d.tree; wishes = d.wishes;
+        const pending = wishes.filter(w => w.pending);
+        if (!pending.length) { intro.textContent = 'Nothing is waiting for approval.'; return; }
+        intro.textContent = waiting(pending.length);
+        const details = await Promise.all(pending.map(w => api('/trees/' + encodeURIComponent(code) + '/wishes/' + encodeURIComponent(w.id)).then(x => x.wish).catch(() => null)));
+        if (backdrop !== box) return;
+        const shown = details.filter(Boolean);
+        list.innerHTML = shown.map(w => `
+          <article class="review-item" data-wish="${escapeHtml(w.id)}">
+            <div class="review-orn" aria-hidden="true">${DecoArt.ornamentSVG(w.ornament)}</div>
+            <div class="review-body">
+              <p class="review-from"><b>${escapeHtml(w.from)}</b> <span class="muted small">${escapeHtml(new Date(w.createdAt).toLocaleDateString())}</span></p>
+              <p class="review-msg">${escapeHtml(w.message).replace(/\n/g, '<br>')}</p>
+              <div class="response-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-review="approve">Approve</button>
+                <button type="button" class="btn btn-ghost btn-sm danger" data-review="reject">Reject</button>
+              </div>
+            </div>
+          </article>`).join('');
+        list.addEventListener('click', async e => {
+          const b = e.target.closest('[data-review]');
+          if (!b) return;
+          const item = b.closest('.review-item'), wid = item.dataset.wish;
+          const buttons = item.querySelectorAll('button');
+          if (b.dataset.review === 'reject' && !confirm('Reject and delete this wish? The sender can hang a new one.')) return;
+          buttons.forEach(x => { x.disabled = true; });
+          let ok;
+          if (b.dataset.review === 'approve') ok = await approveWish(wid, b);
+          else {
+            try { await api('/trees/' + encodeURIComponent(code) + '/wishes/' + encodeURIComponent(wid), { method: 'DELETE' }); toast('Wish rejected'); ok = true; }
+            catch (err) { toast(err.message || 'Could not reject this wish.'); ok = false; }
+          }
+          if (backdrop !== box) { if (ok) await reload(); return; }
+          if (!ok) { buttons.forEach(x => { x.disabled = false; }); return; }
+          item.remove();
+          const left = list.querySelectorAll('.review-item').length;
+          intro.textContent = left ? waiting(left) : 'All caught up — nothing is waiting for approval.';
+          await reload();
+        });
+      } catch (err) {
+        if (backdrop === box) intro.textContent = err.message || 'Could not load the wishes waiting for approval.';
+      }
+    });
+  }
+  if (el.reviewBtn) el.reviewBtn.addEventListener('click', openReview);
+
+  /* ------------------------------ privacy notes ------------------------------ */
+  if (el.privacyBtn) el.privacyBtn.addEventListener('click', () => {
+    modal(`<h2>Privacy on this tree</h2>
+      <ul class="privacy-list">
+        <li><b>Sealed until opening.</b> Nobody can read a wish before ${escapeHtml(openLabel())} except the person who wrote it.</li>
+        <li><b>Sender names are visible.</b> You can see who sent each wish unless the sender chose to stay anonymous${tree && tree.hideNames ? ', or the owner hid names from visitors' : ''}.</li>
+        <li><b>Private wishes stay private.</b> Other visitors can only read a wish once the tree opens and its sender marked it public.</li>
+        <li><b>Photos, voice and video</b> follow the same rules as the wish they are attached to.</li>
+        <li><b>No accounts.</b> A tree belongs to the browser that created it; there is nothing to sign up for.</li>
+      </ul>
+      <p class="small muted">${isOwner ? 'You own this tree. Export or delete it any time in Manage tree.' : 'You can delete a wish you sent by opening it.'}</p>`, () => {});
+  });
+
   /* --------------------------------- boot --------------------------------- */
   function applyHangState() {
-    const hung = wishes.some(w => w.preview != null);
-    el.hangBtn.disabled = hung;
-    el.hangBtn.textContent = hung ? 'You hung your wish ✓' : (isOwner ? 'Hang a wish on your own tree' : 'Hang a wish');
+    const state = TreeManage.hangState(tree, wishes.some(w => w.preview != null), isOwner);
+    el.hangBtn.disabled = state.disabled;
+    el.hangBtn.textContent = state.label;
+    el.hangBtn.title = state.title;
+  }
+
+  function syncOwnerButtons() {
+    el.redecorateBtn.hidden = !isOwner;
+    el.manageBtn.hidden = !isOwner;
+    const pending = isOwner && tree && tree.pendingCount ? tree.pendingCount : 0;
+    el.reviewBtn.hidden = !pending;
+    el.reviewBtn.textContent = pending ? 'Review wishes (' + pending + ')' : 'Review wishes';
   }
 
   async function reload() {
@@ -800,25 +1144,86 @@
       const d = await api('/trees/' + encodeURIComponent(code));
       tree = d.tree; wishes = d.wishes;
       wishesOpen = !!d.open;
-      if (d.tree.isOwner) { isOwner = true; el.redecorateBtn.hidden = false; }
+      isOwner = !!d.tree.isOwner;
       el.title.textContent = tree.name;
       const names = { birthday: 'birthday', anniversary: 'anniversary', graduation: 'graduation', friendship: 'friendship', other: 'celebration', christmas: 'Christmas' };
       el.eyebrow.textContent = 'A ' + (names[tree.occasion] || 'Christmas') + ' tree by ' + tree.owner;
+      el.sub.innerHTML = wishesOpen
+        ? 'Wishes are <strong>open</strong> — tap any ornament to read it.'
+        : 'Hang an ornament with a wish. Every wish on this tree stays sealed until <strong>' + escapeHtml(openLabel()) + '</strong>.';
       el.note.textContent = tree.note ? '“' + tree.note + '”' : '';
       el.note.hidden = !tree.note;
-      renderCounts(); renderSealedList(); applyHangState(); renderOpening();
+      renderCounts(); renderSealedList(); applyHangState(); renderOpening(); syncOwnerButtons();
       if (glView && !glView.fallback) glView.setWishes(wishes.slice(0, 20).map(w => ({ id: w.id, ornament: w.ornament })));
       else draw();
+      return true;
     } catch (e) {
+      if (e.status === 403 && e.data && e.data.locked) { showLock(); return false; }
       toast('Could not refresh the tree.');
+      return false;
     }
   }
 
+  /* ------------------------------ private trees ---------------------------- */
+  function showLock(message) {
+    document.body.classList.add('is-locked');
+    el.tools.hidden = true;
+    const pager = document.querySelector('.tree-pager');
+    if (pager) pager.remove();
+    if (glView) { glView.destroy(); glView = null; }
+    el.area.classList.remove('is-3d');
+    cameraControls.update();
+    const owner = tree && tree.owner ? tree.owner : 'The tree owner';
+    el.area.innerHTML = `
+      <form class="tree-lock" id="treeLock">
+        <div class="lock-badge" aria-hidden="true">🔒</div>
+        <h2>This tree is private</h2>
+        <p class="muted small">${escapeHtml(owner)} shared a passcode with you. Enter it to visit.</p>
+        <label class="field"><span class="label">Passcode</span><input type="password" id="lockPasscode" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <button class="btn btn-primary btn-wide" type="submit" id="lockSubmit">Unlock tree</button>
+        <p class="small muted" id="lockStatus" role="status" aria-live="polite">${message ? escapeHtml(message) : ''}</p>
+      </form>`;
+    const form = el.area.querySelector('#treeLock');
+    const input = form.querySelector('#lockPasscode'), status = form.querySelector('#lockStatus'), submit = form.querySelector('#lockSubmit');
+    input.focus();
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const passcode = input.value.trim();
+      if (!passcode) { status.textContent = 'Enter the passcode first.'; input.focus(); return; }
+      submit.disabled = true; input.disabled = true; status.textContent = 'Checking…';
+      try {
+        const d = await api('/trees/' + encodeURIComponent(code) + '/unlock', { method: 'POST', body: { passcode }, access: null });
+        setTreeAccess(code, d.access);
+        document.body.classList.remove('is-locked');
+        if (await reload()) { start(); toast('Tree unlocked'); }
+        else if (!document.body.classList.contains('is-locked')) showLock('Could not load the tree. Please try again.');
+      } catch (err) {
+        status.textContent = err.message || 'That passcode is not right.';
+        submit.disabled = false; input.disabled = false; input.select(); input.focus();
+      }
+    });
+  }
+
+  let started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    document.body.classList.remove('is-locked');
+    el.tools.hidden = false;
+    syncOwnerButtons();
+    renderCounts(); renderSealedList();
+    draw(); applyHangState(); renderOpening();
+    setInterval(renderOpening, 60000);
+    if (location.hash === '#hang' && !wishes.some(w => w.preview != null)) setTimeout(openHang, 250);
+  }
+
   if (!isKnown) return;
-  el.tools.hidden = false;
-  el.redecorateBtn.hidden = !isOwner;
-  renderCounts(); renderSealedList();
-  draw(); applyHangState(); renderOpening();
-  setInterval(renderOpening, 60000);
-  if (location.hash === '#hang' && !wishes.some(w => w.preview != null)) setTimeout(openHang, 250);
+  if (boot.locked) {
+    // The owner, and anyone who already unlocked on this device, go straight in.
+    if (mine(code) || treeAccess(code)) {
+      reload().then(ok => { if (ok) start(); else if (!document.body.classList.contains('is-locked')) showLock('Could not load the tree. Please try again.'); });
+    } else showLock();
+    return;
+  }
+  start();
 })();

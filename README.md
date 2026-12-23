@@ -73,11 +73,15 @@ A ~500-line dependency-free WebGL engine (no three.js, no CDN):
 ## The sealed-wish rules (enforced by the API)
 
 - A wish is **sealed** until Dec 25 — visitors see *who* sent it and *which ornament*, never the text.
-- The **writer** can always re-read their own wish; the **tree owner** (device token in
-  `localStorage`) can too. Everyone else gets a 403 with a sealed state.
+- The **writer** can always re-read their own wish. The **tree owner** (device token in
+  `localStorage`) can read wishes that are waiting for their approval, and every wish once the
+  tree opens. Everyone else gets a 403 with a sealed state.
 - "Hide my name" makes a wish anonymous to everyone, including the owner.
 - "Let others read it" marks a wish public; enforced on opening day.
 - One wish per friend per tree; 12 ornaments per page in the 2D view.
+- A tree can be **private** (visitors type a passcode), **paused**, capped at a number of wishes,
+  set to **approve** each wish before it appears, and can hide sender names or the wish count
+  from visitors. See "Owner controls" below.
 
 There's also a **"Demo: peek inside"** button on sealed wishes so you can preview opening day
 before Dec 25 — remove it from `tree-page.js` if you want a fully locked experience.
@@ -86,12 +90,23 @@ before Dec 25 — remove it from `tree-page.js` if you want a fully locked exper
 
 ```
 POST   /api/trees                       { name, owner, note, style, topper } → { code }
-GET    /api/trees/:code                 → { tree, wishes[] }
+GET    /api/trees/:code                 → { tree, wishes[] }   (403 + locked on a private tree)
 PATCH  /api/trees/:code                 { style, topper, name }
 POST   /api/trees/:code/wishes          { message, ornament, from, anonymous, public }
 GET    /api/trees/:code/wishes/:id      (403 + sealed unless writer/owner)
-GET    /api/top                         leaderboard
+GET    /api/top                         leaderboard (public trees only)
 GET    /api/stats                       { trees, wishes }
+
+PATCH  /api/trees/:code/settings       owner { passcode, paused, maxWishes, hideNames, hideCount, approve }
+POST   /api/trees/:code/unlock         { passcode } → { access, private }
+POST   /api/trees/:code/wishes/:id/approve    owner
+DELETE /api/trees/:code/wishes/:id     owner or sender
+POST   /api/trees/:code/wishes/:id/report     { reason, details }
+GET    /api/trees/:code/export         owner → tree, settings and wishes as JSON
+DELETE /api/trees/:code                owner
+GET    /api/admin/reports              admin
+DELETE /api/admin/reports/:id          admin
+DELETE /api/admin/trees/:code/wishes/:id  admin
 
 POST   /api/santa                       { giver, receiver } → { code }
 GET    /api/santa/:code                 → { giver, receiver }
@@ -156,6 +171,20 @@ Existing trees keep their earlier opening and owner-access behavior. Trees creat
 ### Tree personalization
 
 The creation wizard lets owners choose a background, a cat, dog, owl or reindeer companion, and an optional public dedication. These choices are saved with the tree and shown to visitors in both 3D and illustration view. The creating device can change them using **Redecorate**. For safety, changes to a tree with an owner token require that token; legacy trees without one cannot change the new personalization settings. As with other tree data on Render, Upstash must be configured to keep these settings across restarts and redeploys.
+
+### Owner controls: privacy, moderation and data
+
+The browser that creates a tree owns it. **Manage tree** on the tree page opens one panel with everything the owner can change:
+
+- **Privacy & access** — make the tree private. Visitors then see a lock screen and must type the passcode (4–40 characters); the tree is not listed on the leaderboard and its wishes are not sent to the page until the passcode is accepted. The passcode is never part of the link. Unlocking is remembered on that browser until the passcode changes, and repeated wrong guesses are rate-limited.
+- **Contributions** — pause new wishes, require approval (each new wish waits in **Review wishes** until the owner approves or rejects it), and cap the total number of wishes (0 means no limit).
+- **What visitors see** — hide sender names from other visitors, and hide the wish count (the page then shows "Wishes" instead of a number).
+- **Your data** — download the tree, its settings and its wishes as JSON, or download a plain-text keepsake book. Sealed wishes are listed without their text, and photo, voice and video attachments are not included.
+- **Delete this tree** — removes the tree, its wishes, attachments and reports after typing `DELETE`.
+
+The owner or the sender can delete a single wish from its dialog. Anyone else can **Report a problem** on a wish, including a sealed one they cannot read; reports (reason plus an optional note) appear in the admin console, where they can be dismissed or the wish deleted.
+
+These controls still rely on the device token in `localStorage`: there are no accounts, so losing the browser that created a tree means losing owner access, and a private tree's passcode should be shared separately from its link.
 
 ### Private wish replies
 
